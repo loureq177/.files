@@ -16,14 +16,6 @@ local function after_first_screen(name)
 	}
 end
 
-vim.api.nvim_create_autocmd("User", {
-	pattern = "VeryLazy",
-	once = true,
-	callback = function()
-		require("config.image_size").setup()
-	end,
-})
-
 return {
 	after_first_screen("lewis6991/gitsigns.nvim"),
 	after_first_screen("gbprod/yanky.nvim"),
