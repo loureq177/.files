@@ -7,7 +7,7 @@
   linux-dev-names-exclude ("Ideapad extra buttons")
 )
 
-(defsrc caps f1 f2 f3 f4 f5 f6 f7 f8 f9 f10 f11 f12 play pause rctl)
+(defsrc caps f1 f2 f3 f4 f5 f6 f7 f8 f9 f10 f11 f12 play pause)
 
 (defalias
   cap (tap-hold-press 0 200 esc lctl)
@@ -24,18 +24,14 @@
 (platform (linux)
   (defalias
     r1 f1 r2 f2 r3 f3 r4 f4 r5 f5 r6 f6 r7 f7 r8 f8 r9 f9 r10 f10 r11 f11 r12 f12
-    ;; Right Control tapped alone is F19, the desktop's dictation key; held it is Control.
-    ;; Not F20: XKB reads that as XF86AudioMicMute.
-    rc (tap-hold-press 0 200 f19 rctl)
   )
 )
 
 (platform (macos)
   (defalias
     r1 brdn r2 brup r3 mctl r4 sls r5 dtn r6 dnd r7 prev r8 pp r9 next r10 mute r11 vold r12 volu
-    rc rctl
   )
 )
 
-(deflayer base @cap @r1 @r2 @r3 @r4 @r5 @r6 @r7 @r8 @r9 @r10 @r11 @r12 @play @pause @rc)
+(deflayer base @cap @r1 @r2 @r3 @r4 @r5 @r6 @r7 @r8 @r9 @r10 @r11 @r12 @play @pause)
 
