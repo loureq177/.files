@@ -1,4 +1,6 @@
 typeset -U path
+# Ghostty injects its integration (bar cursor, title) only into a shell it starts itself, not one an `-e sh -c` execs.
+[[ -n "$GHOSTTY_RESOURCES_DIR" ]] && source "$GHOSTTY_RESOURCES_DIR/shell-integration/zsh/ghostty-integration"
 [[ -d "$HOME/.config/herd-lite/bin" ]] && path=("$HOME/.config/herd-lite/bin" $path)
 [[ -d "${BUN_INSTALL}/bin" ]] && path=("${BUN_INSTALL}/bin" $path)
 
