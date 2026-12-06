@@ -37,26 +37,19 @@ return {
 	{ "folke/flash.nvim", enabled = false },
 
 	{
-		"sindrets/diffview.nvim",
-		cmd = { "DiffviewOpen", "DiffviewFileHistory", "DiffviewClose", "DiffviewRefresh" },
+		"esmuellert/codediff.nvim",
+		cmd = "CodeDiff",
 		keys = {
-			{ "<leader>gv", "<cmd>DiffviewOpen<CR>", desc = "Diffview (Working Tree)" },
-			{ "<leader>gV", "<cmd>DiffviewFileHistory<CR>", desc = "Diffview (Repo History)" },
+			{ "<leader>gv", "<cmd>CodeDiff<CR>", desc = "CodeDiff (Working Tree)" },
+			{ "<leader>gV", "<cmd>CodeDiff history<CR>", desc = "CodeDiff (Repo History)" },
 		},
-		opts = function()
-			local close = { "n", "q", "<cmd>DiffviewClose<CR>", { desc = "Close Diffview" } }
-			return {
-				-- Lines only the old side has are red there, not green as "added".
-				enhanced_diff_hl = true,
-				keymaps = {
-					view = { close },
-					file_panel = { close },
-					file_history_panel = { close },
-				},
-			}
-		end,
+		opts = {
+			-- One column: removed lines show up as virtual lines between the new ones. ]c / [c jump
+			-- between changes, q closes, t flips to side by side.
+			diff = { layout = "inline" },
+		},
 		config = function(_, opts)
-			require("diffview").setup(opts)
+			require("codediff").setup(opts)
 
 			-- The theme gives the diff groups a foreground, which paints a changed line one colour
 			-- over its syntax. Backgrounds only, as in VSCode: the code keeps its highlighting.
@@ -68,7 +61,6 @@ return {
 					vim.api.nvim_set_hl(0, group, { bg = bg(group) })
 				end
 				vim.api.nvim_set_hl(0, "DiffText", { bg = "#4a3f1a" })
-				vim.api.nvim_set_hl(0, "DiffviewDiffAddAsDelete", { bg = bg("DiffDelete") })
 			end
 			diff_highlights()
 			vim.api.nvim_create_autocmd("ColorScheme", { callback = diff_highlights })
