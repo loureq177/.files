@@ -111,6 +111,15 @@ return {
 		end,
 	},
 
+	-- No markdownlint warnings: prettier already formats markdown on save.
+	{
+		"mfussenegger/nvim-lint",
+		opts = function(_, opts)
+			opts.linters_by_ft = opts.linters_by_ft or {}
+			opts.linters_by_ft.markdown = nil
+		end,
+	},
+
 	{
 		"neovim/nvim-lspconfig",
 		-- A file nvim opens with is drawn first: mason's registry and the servers' setup (~27 ms)
@@ -202,10 +211,50 @@ return {
 		opts = {},
 	},
 
+	-- Headings keep their colour but lose the full-width bar (the default backgrounds are borrowed
+	-- from DiffText, DiffAdd, ...) and the #s: the colour and the indent say the level.
+	-- Code blocks hug the code instead of the whole window.
+	{
+		"MeanderingProgrammer/render-markdown.nvim",
+		opts = {
+			heading = {
+				-- An empty icon in the place of the #s hides them and leaves the text flush left.
+				icons = { "" },
+				position = "inline",
+				backgrounds = { "RenderMarkdownHeadingBg" },
+			},
+			-- Text under a heading is shifted right by its level, like org-indent. Headings stay at
+			-- their parent's level and only the body moves in.
+			indent = { enabled = true, skip_heading = true },
+			code = {
+				border = "thin",
+				left_pad = 1,
+				language_pad = 1,
+			},
+		},
+		init = function()
+			-- A group with no attributes: the heading gets no background at all.
+			vim.api.nvim_set_hl(0, "RenderMarkdownHeadingBg", {})
+
+			-- render-markdown draws its own bar beside the indented text. snacks' guides next to it
+			-- show on some lines and not on others, which makes the bar look jagged.
+			vim.api.nvim_create_autocmd("FileType", {
+				pattern = "markdown",
+				callback = function(ev)
+					vim.b[ev.buf].snacks_indent = false
+				end,
+			})
+		end,
+	},
+
 	{
 		"folke/snacks.nvim",
 		opts = {
 			image = { enabled = true },
+			-- <leader>uz reads a markdown file in a centered 100-column strip: the file keeps one line
+			-- per paragraph, nvim wraps it there. No dimming of everything but the paragraph.
+			zen = { toggles = { dim = false } },
+			styles = { zen = { width = 100 } },
 			terminal = { win = { wo = { winbar = "" } } },
 			explorer = { replace_netrw = true },
 			picker = {

@@ -5,6 +5,17 @@ vim.api.nvim_create_autocmd("FileType", {
 	end,
 })
 
+-- A wrapped line of a bullet hangs under its text, not under the dash.
+vim.api.nvim_create_autocmd("FileType", {
+	pattern = "markdown",
+	callback = function()
+		vim.opt_local.wrap = true
+		vim.opt_local.linebreak = true
+		vim.opt_local.breakindent = true
+		vim.opt_local.breakindentopt = "list:-1"
+	end,
+})
+
 -- A paragraph is one line, as Overleaf writes it: wrapped at words, not run off the screen.
 vim.api.nvim_create_autocmd("FileType", {
 	pattern = { "tex", "plaintex", "typst", "rst" },
