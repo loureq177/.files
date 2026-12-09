@@ -203,9 +203,4 @@ fi
 if command -v bat &>/dev/null; then
     bat cache --build >/dev/null || _log_warn "bat cache build failed."
 fi
-if [ "$(uname -s)" = Darwin ]; then
-    _log_info "Applying macOS defaults..."
-    ~/.local/bin/macos-defaults || _log_warn "macos-defaults failed; fix the error above and run it again."
-fi
-
 _log_ok "Done."
