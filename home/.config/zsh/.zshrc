@@ -179,7 +179,12 @@ fi
 # The end hooks in at the first prompt, after Ghostty's cursor shape, which would restart the trail.
 if [[ "${TERM_PROGRAM:-}" == ghostty ]]; then
     autoload -Uz add-zle-hook-widget add-zsh-hook
-    function clear { print -n '\e[?2026h'; command clear "$@" }
+    # Screen first, scrollback after: on a prompt line Ghostty scrolls the screen into the
+    # scrollback instead of erasing it, so clear's own order (scrollback, then screen) left it there.
+    function clear {
+        print -n '\e[?2026h'
+        if (( $# )); then command clear "$@"; else print -n '\e[H\e[2J\e[3J'; fi
+    }
     __sync_end() { print -n '\e[?2026l' }
     __sync_hook() { add-zle-hook-widget line-init __sync_end; add-zsh-hook -d precmd __sync_hook }
     add-zsh-hook precmd __sync_hook
