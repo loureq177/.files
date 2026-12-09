@@ -174,6 +174,34 @@ return {
 		},
 	},
 
+	-- Opens .ipynb as a notebook: real kernels, plots inline in Ghostty, :w keeps the outputs.
+	-- Loads on the first notebook, whose read lazy.nvim replays into the plugin's BufReadCmd.
+	-- The build fetches a signed backend binary matched to the release, so stay on release tags.
+	{
+		"sheng-tse/jupynvim",
+		version = "*",
+		event = "BufReadCmd *.ipynb",
+		cmd = { "JupynvimOpen", "JupynvimInstall", "JupynvimKernel" },
+		build = function(plugin)
+			loadfile(plugin.dir .. "/lua/jupynvim/install.lua")().run(plugin)
+		end,
+		opts = { image_renderer = "placeholder" },
+	},
+
+	-- :Store browses and installs plugins from a catalogue, with the README beside the list.
+	{
+		"alex-popov-tech/store.nvim",
+		cmd = "Store",
+		dependencies = {
+			{
+				"OXY2DEV/markview.nvim",
+				-- Only store.nvim's previews: render-markdown keeps drawing the markdown buffers.
+				opts = { preview = { filetypes = {} } },
+			},
+		},
+		opts = {},
+	},
+
 	{
 		"folke/snacks.nvim",
 		opts = {
