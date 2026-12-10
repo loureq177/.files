@@ -211,8 +211,9 @@ return {
 		opts = {},
 	},
 
-	-- Headings keep their colour but lose the full-width bar (the default backgrounds are borrowed
-	-- from DiffText, DiffAdd, ...) and the #s: the colour and the indent say the level.
+	-- Headings lose the full-width bar (the default backgrounds are borrowed from DiffText,
+	-- DiffAdd, ...) and the #s: the colour and the indent say the level. The theme paints all six
+	-- levels the same blue, so each level gets its own colour here.
 	-- Code blocks hug the code instead of the whole window.
 	{
 		"MeanderingProgrammer/render-markdown.nvim",
@@ -222,6 +223,14 @@ return {
 				icons = { "" },
 				position = "inline",
 				backgrounds = { "RenderMarkdownHeadingBg" },
+				foregrounds = {
+					"MarkdownHeading1",
+					"MarkdownHeading2",
+					"MarkdownHeading3",
+					"MarkdownHeading4",
+					"MarkdownHeading5",
+					"MarkdownHeading6",
+				},
 			},
 			-- Text under a heading is shifted right by its level, like org-indent. Headings stay at
 			-- their parent's level and only the body moves in.
@@ -233,8 +242,18 @@ return {
 			},
 		},
 		init = function()
-			-- A group with no attributes: the heading gets no background at all.
-			vim.api.nvim_set_hl(0, "RenderMarkdownHeadingBg", {})
+			-- GitHub dark's red, orange, yellow, green, blue and purple, one per heading level.
+			local heading_colors = { "#ff7b72", "#ffa657", "#e3b341", "#7ee787", "#79c0ff", "#d2a8ff" }
+			local function set_heading_highlights()
+				-- A group with no attributes: the heading gets no background at all.
+				vim.api.nvim_set_hl(0, "RenderMarkdownHeadingBg", {})
+				for level, color in ipairs(heading_colors) do
+					vim.api.nvim_set_hl(0, "MarkdownHeading" .. level, { fg = color, bold = true })
+				end
+			end
+			set_heading_highlights()
+			-- A colorscheme switch clears every group, so they are set again after it.
+			vim.api.nvim_create_autocmd("ColorScheme", { callback = set_heading_highlights })
 
 			-- render-markdown draws its own bar beside the indented text. snacks' guides next to it
 			-- show on some lines and not on others, which makes the bar look jagged.
