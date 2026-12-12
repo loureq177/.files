@@ -7,8 +7,15 @@ typeset -U path
 export FZF_DEFAULT_COMMAND='fd --hidden --strip-cwd-prefix --exclude .git'
 export FZF_CTRL_T_COMMAND="$FZF_DEFAULT_COMMAND"
 export FZF_ALT_C_COMMAND='fd --hidden --strip-cwd-prefix --exclude .git --type d'
-export FZF_CTRL_T_OPTS='--no-height --preview "bat --color=always --style=numbers --line-range=:500 {}" --multi'
+export FZF_CTRL_T_OPTS='--no-height --preview "if [ -d {} ]; then eza -T -L 2 --icons --color=always {}; else bat --color=always --style=numbers --line-range=:500 {}; fi" --multi'
 export FZF_ALT_C_OPTS='--no-height --preview "eza -T -L 3 --icons --color=always {}"'
+if [[ "${OSTYPE:-}" == darwin* ]]; then
+  _fzf_copy_cmd='pbcopy'
+else
+  _fzf_copy_cmd='wl-copy'
+fi
+export FZF_CTRL_R_OPTS="--preview 'echo {}' --preview-window down:3:hidden:wrap --bind '?:toggle-preview' --bind 'ctrl-y:execute-silent(echo -n {2..} | ${_fzf_copy_cmd})+abort' --header 'CTRL-Y: copy | ?: preview'"
+unset _fzf_copy_cmd
 # The ui.toml palette, by hand: macOS has no apply-ui. No background of its
 # own (bg, gutter: -1): the terminal's, translucent, shows through.
 fzf_colors='bg+:#21262d,bg:-1,gutter:-1,fg:#c9d1d9,hl:#58a6ff,fg+:#c9d1d9,hl+:#58a6ff,header:#58a6ff,info:#8b949e,pointer:#58a6ff,marker:#3fb950,prompt:#58a6ff,spinner:#58a6ff,border:#30363d'
@@ -17,14 +24,20 @@ export FZF_DEFAULT_OPTS="--layout=reverse --border --info=inline --bind 'ctrl-/:
 HISTFILE="${ZSH_STATE_DIR:-${XDG_STATE_HOME:-$HOME/.local/state}/zsh}/history"
 [[ -d "${HISTFILE:h}" ]] || mkdir -p "${HISTFILE:h}"
 ZCOMP_DUMP="${ZSH_STATE_DIR:-${XDG_STATE_HOME:-$HOME/.local/state}/zsh}/.zcompdump"
-HISTSIZE=10000
-SAVEHIST=10000
+HISTSIZE=100000
+SAVEHIST=100000
 setopt sharehistory
 setopt extended_history
 setopt hist_ignore_space
 setopt hist_ignore_all_dups
 setopt hist_save_no_dups
 setopt hist_find_no_dups
+setopt hist_reduce_blanks
+setopt hist_verify
+setopt interactive_comments
+
+# Drop / so Ctrl-W deletes one path segment instead of the entire path.
+WORDCHARS='*?_-.[]~=&;!#$%^(){}<>'
 
 setopt auto_cd
 setopt auto_push_d
@@ -33,9 +46,17 @@ setopt push_d_ignore_dups
 zshaddhistory() {
     local line="${1%%$'\n'}"
     case "$line" in
-        ls|l|clear|exit|history) return 1 ;;
+        ls|l|cd|pwd|clear|exit|history|y|fg|bg) return 1 ;;
         *) return 0 ;;
     esac
+}
+
+function y() {
+    local tmp="$(mktemp -t "yazi-cwd.XXXXXX")" cwd
+    command yazi "$@" --cwd-file="$tmp"
+    IFS= read -r -d '' cwd < "$tmp"
+    [ "$cwd" != "$PWD" ] && [ -d "$cwd" ] && builtin cd -- "$cwd"
+    rm -f -- "$tmp"
 }
 
 alias ls="eza -l --icons --group-directories-first --no-user --no-time --no-permissions --no-filesize --color=always --git"
@@ -110,7 +131,7 @@ typeset -i zcomp_regenerated=0
 # Later entries end up first: generated files beat Homebrew's, which beat the rest.
 () {
   local dir
-  for dir in /opt/homebrew/share/zsh/site-functions /home/linuxbrew/.linuxbrew/share/zsh/site-functions "$ZCOMP_GEN_DIR"; do
+  for dir in "$HOME/.zfunc" /opt/homebrew/share/zsh/site-functions /home/linuxbrew/.linuxbrew/share/zsh/site-functions "$ZCOMP_GEN_DIR"; do
     [[ -d "$dir" ]] && fpath=("$dir" $fpath)
   done
 }
@@ -157,13 +178,16 @@ autoload -Uz bashcompinit && bashcompinit
 
 [[ -s "${BUN_INSTALL}/_bun" ]] && source "${BUN_INSTALL}/_bun"
 
-eval "$(dircolors -b)"
+(( $+commands[dircolors] )) && eval "$(dircolors -b)"
 
 zstyle ':completion:*' matcher-list 'm:{a-z}={A-Za-z}'
 zstyle ':completion:*' list-colors "${(s.:.)LS_COLORS}"
 zstyle ':completion:*' menu no
+zstyle ':completion:*' group-name ''
+zstyle ':completion:*:descriptions' format '[%d]'
 zstyle ':completion:*:*:*:*:processes' command 'ps -ef'
-zstyle ':fzf-tab:complete:cd:*' fzf-preview 'command ls --color=auto -- "$realpath"'
+zstyle ':fzf-tab:complete:(cd|__zoxide_z|__zoxide_zi):*' fzf-preview 'eza -1 --icons --color=always --group-directories-first -- "$realpath"'
+zstyle ':fzf-tab:complete:*:*' fzf-preview 'if [ -d "$realpath" ]; then eza -1 --icons --color=always --group-directories-first -- "$realpath"; elif [ -f "$realpath" ]; then bat --color=always --style=numbers --line-range=:100 -- "$realpath"; fi'
 
 zinit light Aloxaf/fzf-tab
 zinit ice wait lucid atload'_zsh_autosuggest_start'
@@ -200,8 +224,31 @@ if command -v zoxide &>/dev/null; then
 fi
 
 bindkey -e
-bindkey '^p' history-search-backward
-bindkey '^n' history-search-forward
+
+autoload -Uz up-line-or-beginning-search down-line-or-beginning-search edit-command-line
+zle -N up-line-or-beginning-search
+zle -N down-line-or-beginning-search
+zle -N edit-command-line
+
+bindkey '^p' up-line-or-beginning-search
+bindkey '^n' down-line-or-beginning-search
+bindkey '^[[A' up-line-or-beginning-search
+bindkey '^[[B' down-line-or-beginning-search
+bindkey '^[OA' up-line-or-beginning-search
+bindkey '^[OB' down-line-or-beginning-search
+bindkey '^X^E' edit-command-line
+
+function __fancy_ctrl_z() {
+    if [[ $#BUFFER -eq 0 ]]; then
+        BUFFER="fg"
+        zle accept-line -w
+    else
+        zle push-input -w
+        zle clear-screen -w
+    fi
+}
+zle -N __fancy_ctrl_z
+bindkey '^Z' __fancy_ctrl_z
 
 function __tab_complete_dispatch() {
     if (( ${+functions[fzf-tab-complete]} )); then
@@ -212,3 +259,8 @@ function __tab_complete_dispatch() {
 }
 zle -N __tab_complete_dispatch
 bindkey '^I' __tab_complete_dispatch
+
+# Catch installers/agents that blindly write to ~/.zshrc despite ZDOTDIR.
+if [[ -f "$HOME/.zshrc" ]]; then
+    print -P "%F{yellow}note: ~/.zshrc exists and is ignored (ZDOTDIR=$ZDOTDIR); move entries to $ZDOTDIR/.zshrc.local%f"
+fi

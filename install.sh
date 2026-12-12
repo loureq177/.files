@@ -100,7 +100,7 @@ macos_kanata() {
         curl -fsSL -o "$tmp/driver.pkg" "https://github.com/pqrs-org/Karabiner-DriverKit-VirtualHIDDevice/releases/download/v$DRIVER_VERSION/Karabiner-DriverKit-VirtualHIDDevice-$DRIVER_VERSION.pkg"
         _sha256_is "$tmp/driver.pkg" "$DRIVER_SHA256" || return 1
         # Signed for distribution and notarized by Apple, as brew's casks are checked by Gatekeeper.
-        pkgutil --check-signature "$tmp/driver.pkg" | grep -q 'Apple notary service' || {
+        grep -q 'Apple notary service' < <(pkgutil --check-signature "$tmp/driver.pkg") || {
             _log_error "The driver is not notarized."
             return 1
         }

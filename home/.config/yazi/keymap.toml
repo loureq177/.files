@@ -2,3 +2,18 @@
 on = "D"
 run = "remove"
 desc = "Trash (never delete permanently)"
+
+[[mgr.prepend_keymap]]
+on = ["g", "p"]
+run = "cd ~/Projects"
+desc = "Go to Projects"
+
+[[mgr.prepend_keymap]]
+on = ["g", "f"]
+run = "cd ~/.files"
+desc = "Go to .files"
+
+[[mgr.prepend_keymap]]
+on = ["g", "s"]
+run = "cd ~/Studia"
+desc = "Go to Studia"

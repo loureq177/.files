@@ -11,10 +11,18 @@
     syntax-theme = github-dark
     line-numbers = true
     true-color = always
+    hyperlinks = true
     tabs = 4
+
+[include]
+    path = delta-ui.conf
 
 [merge]
     conflictStyle = zdiff3
+
+[diff]
+    algorithm = histogram
+    colorMoved = default
 
 [init]
     defaultBranch = main
@@ -28,6 +36,33 @@
 
 [push]
 	autoSetupRemote = true
+
+[fetch]
+	prune = true
+	pruneTags = true
+
+[branch]
+	sort = -committerdate
+
+[tag]
+	sort = version:refname
+
+[rebase]
+	autoStash = true
+	autoSquash = true
+
+[rerere]
+	enabled = true
+	autoupdate = true
+
+[commit]
+	verbose = true
+
+[help]
+	autocorrect = prompt
+
+[url "https://github.com/"]
+	insteadOf = git@github.com:
 
 [credential "https://github.com"]
 	helper =

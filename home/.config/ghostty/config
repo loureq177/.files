@@ -1,4 +1,3 @@
-config-file = ?arch.conf
 theme = GitHub Dark Default
 
 font-family = JetBrainsMono Nerd Font Mono
@@ -12,8 +11,8 @@ mouse-scroll-multiplier = discrete:1,precision:1
 focus-follows-mouse = true
 
 confirm-close-surface = false
-clipboard-read = allow
-clipboard-write = deny
+clipboard-read = ask
+clipboard-write = allow
 
 window-inherit-working-directory = false
 tab-inherit-working-directory = true
@@ -39,15 +38,17 @@ keybind = ctrl+shift+t=new_tab
 keybind = ctrl+shift+w=close_surface
 keybind = ctrl+shift+n=new_window
 
+# Mirrors macOS / Rex muscle memory (Cmd+D, Cmd+Shift+D, Cmd+Enter):
+# Ctrl+Shift+D splits right, Ctrl+Alt+D (or default Ctrl+Shift+E) splits down,
+# Ctrl+Shift+Enter toggles split zoom, Ctrl+Shift+= equalizes splits.
 keybind = ctrl+shift+d=new_split:right
+keybind = ctrl+alt+d=new_split:down
 keybind = ctrl+shift+e=new_split:down
+keybind = ctrl+shift+enter=toggle_split_zoom
+keybind = ctrl+shift+equal=equalize_splits
 
-# Ctrl+Alt, not Alt: Option+L and Option+Shift+L type ł and Ł.
-keybind = ctrl+alt+shift+h=new_split:left
-keybind = ctrl+alt+shift+j=new_split:down
-keybind = ctrl+alt+shift+k=new_split:up
-keybind = ctrl+alt+shift+l=new_split:right
-
+# Arch Linux desktop overrides (opacity, desktop palette from apply-ui) win over the default theme above.
+config-file = ?arch.conf
 config-file = ?~/.local/state/ghostty/perf.conf
 # This machine's own, out of git (working-directory and the like).
 config-file = ?config.local

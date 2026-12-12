@@ -7,3 +7,6 @@ vimcmd_symbol = "[❮](bold blue)"
 
 [directory]
 style = "bold blue"
+
+[status]
+disabled = false
