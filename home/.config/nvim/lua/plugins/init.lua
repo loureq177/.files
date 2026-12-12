@@ -17,7 +17,25 @@ local function after_first_screen(name)
 end
 
 return {
-	after_first_screen("lewis6991/gitsigns.nvim"),
+	{
+		"lewis6991/gitsigns.nvim",
+		event = function()
+			return { "VeryLazy" }
+		end,
+		keys = {
+			{
+				"<leader>gd",
+				function()
+					local gs = require("gitsigns")
+					vim.b.inline_diff = not vim.b.inline_diff
+					gs.toggle_deleted(vim.b.inline_diff)
+					gs.toggle_linehl(vim.b.inline_diff)
+					gs.toggle_word_diff(vim.b.inline_diff)
+				end,
+				desc = "Toggle Inline Diff Overlay",
+			},
+		},
+	},
 	after_first_screen("gbprod/yanky.nvim"),
 	after_first_screen("folke/todo-comments.nvim"),
 	after_first_screen("nvim-mini/mini.hipatterns"),
@@ -30,7 +48,26 @@ return {
 		lazy = false,
 		priority = 1000,
 		config = function()
-			require("github-theme").setup({ options = { transparent = true } })
+			require("github-theme").setup({
+				options = {
+					transparent = false,
+					darken = {
+						floats = true,
+						sidebars = { enable = true },
+					},
+				},
+				groups = {
+					github_dark_default = {
+						NormalSB = { bg = "#010409" },
+						NormalFloat = { bg = "#010409" },
+						FloatBorder = { fg = "#30363d", bg = "#010409" },
+						WinSeparator = { fg = "#30363d" },
+						SnacksPicker = { bg = "#010409" },
+						SnacksPickerList = { bg = "#010409" },
+						SnacksPickerBorder = { fg = "#30363d", bg = "#010409" },
+					},
+				},
+			})
 		end,
 	},
 
@@ -42,25 +79,61 @@ return {
 		keys = {
 			{ "<leader>gv", "<cmd>CodeDiff<CR>", desc = "CodeDiff (Working Tree)" },
 			{ "<leader>gV", "<cmd>CodeDiff history<CR>", desc = "CodeDiff (Repo History)" },
+			{ "<leader>gf", "<cmd>CodeDiff file HEAD<CR>", desc = "CodeDiff (Current File)" },
+			{ "<leader>gF", "<cmd>CodeDiff history %<CR>", desc = "CodeDiff (File History)" },
 		},
 		opts = {
-			-- One column: removed lines show up as virtual lines between the new ones. ]c / [c jump
-			-- between changes, q closes, t flips to side by side.
-			diff = { layout = "inline" },
+			-- Unified with normal editor habits: ]h/[h walk hunks across files, e jumps straight
+			-- back to your normal editable buffer at the cursor line, t flips inline/side-by-side.
+			diff = {
+				layout = "inline",
+				cycle_hunks_across_files = true,
+			},
+			explorer = {
+				auto_open_on_cursor = true,
+				focus_on_select = true,
+				line_stats = { enabled = true },
+			},
+			keymaps = {
+				view = {
+					quit = "q",
+					toggle_explorer = "<leader>e",
+					focus_explorer = "<Tab>",
+					next_hunk = "]h",
+					prev_hunk = "[h",
+					next_file = "]f",
+					prev_file = "[f",
+					open_in_prev_tab = "e",
+					close_on_open_in_prev_tab = true,
+					toggle_stage = "s",
+					stage_hunk = "<leader>ghs",
+					unstage_hunk = "<leader>ghu",
+					discard_hunk = "<leader>ghr",
+					toggle_layout = "t",
+					toggle_compact = "c",
+					show_help = "?",
+				},
+			},
 		},
 		config = function(_, opts)
 			require("codediff").setup(opts)
 
-			-- The theme gives the diff groups a foreground, which paints a changed line one colour
-			-- over its syntax. Backgrounds only, as in VSCode: the code keeps its highlighting.
+			-- Strip foreground from DiffAdd/DiffChange/DiffDelete so syntax highlighting shines
+			-- through tinted backgrounds on every colorscheme (native and desktop fallback alike).
 			local function diff_highlights()
 				local function bg(group)
 					return vim.api.nvim_get_hl(0, { name = group, link = false }).bg
 				end
-				for _, group in ipairs({ "DiffAdd", "DiffChange" }) do
-					vim.api.nvim_set_hl(0, group, { bg = bg(group) })
+				for _, group in ipairs({ "DiffAdd", "DiffChange", "DiffDelete" }) do
+					local b = bg(group)
+					if b then
+						vim.api.nvim_set_hl(0, group, { bg = b })
+					end
 				end
-				vim.api.nvim_set_hl(0, "DiffText", { bg = "#4a3f1a" })
+				local dt = bg("DiffText")
+				if dt then
+					vim.api.nvim_set_hl(0, "DiffText", { bg = dt })
+				end
 			end
 			diff_highlights()
 			vim.api.nvim_create_autocmd("ColorScheme", { callback = diff_highlights })
