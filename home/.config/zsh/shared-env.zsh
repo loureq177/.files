@@ -17,6 +17,12 @@ export NPM_CONFIG_CACHE="${XDG_CACHE_HOME}/npm"
 export CUDA_CACHE_PATH="${XDG_CACHE_HOME}/nv"
 export KERAS_HOME="${XDG_CONFIG_HOME}/keras"
 export _JAVA_OPTIONS="-Djava.util.prefs.userRoot=${XDG_CONFIG_HOME}/java"
+# JDK 21 from Homebrew (openjdk@21 is keg-only, nothing else puts it on PATH). Set here, in zshenv,
+# ahead of .zshrc, so a machine's setup there that sets a JDK only when JAVA_HOME is empty keeps this one.
+if [[ -z "${JAVA_HOME:-}" && -x /opt/homebrew/opt/openjdk@21/bin/java ]]; then
+    export JAVA_HOME=/opt/homebrew/opt/openjdk@21
+    export PATH="$JAVA_HOME/bin:$PATH"
+fi
 [[ -n "$XDG_RUNTIME_DIR" ]] && export PULSE_COOKIE="${XDG_RUNTIME_DIR}/pulse-cookie"
 
 export GOPATH="${XDG_DATA_HOME}/go"
