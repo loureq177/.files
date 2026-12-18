@@ -6,6 +6,13 @@ vim.api.nvim_create_autocmd("User", {
 	end,
 })
 
+-- lang.sql adds sqlfluff to Mason, nvim-lint and conform; it needs Python >= 3.10 and is not used here.
+local function without_sqlfluff(list)
+	return list and vim.tbl_filter(function(name)
+		return name ~= "sqlfluff"
+	end, list)
+end
+
 -- Not on the first screen: each attaches, as it loads, to the buffers already open.
 local function after_first_screen(name)
 	return {
@@ -181,6 +188,9 @@ return {
 			opts.formatters_by_ft.php = { "php_cs_fixer" }
 			opts.formatters_by_ft.markdown = { "prettier" }
 			opts.formatters_by_ft.python = { "ruff_organize_imports", "ruff_format" }
+			for _, ft in ipairs({ "sql", "mysql", "plsql" }) do
+				opts.formatters_by_ft[ft] = without_sqlfluff(opts.formatters_by_ft[ft])
+			end
 
 			opts.formatters = opts.formatters or {}
 			opts.formatters.php_cs_fixer = {
@@ -201,6 +211,16 @@ return {
 		opts = function(_, opts)
 			opts.linters_by_ft = opts.linters_by_ft or {}
 			opts.linters_by_ft.markdown = nil
+			for _, ft in ipairs({ "sql", "mysql", "plsql" }) do
+				opts.linters_by_ft[ft] = without_sqlfluff(opts.linters_by_ft[ft])
+			end
+		end,
+	},
+
+	{
+		"mason-org/mason.nvim",
+		opts = function(_, opts)
+			opts.ensure_installed = without_sqlfluff(opts.ensure_installed)
 		end,
 	},
 
