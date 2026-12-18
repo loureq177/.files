@@ -108,9 +108,15 @@ return {
 				cycle_hunks_across_files = true,
 			},
 			explorer = {
+				view_mode = "tree",
+				indent_markers = true,
+				flatten_dirs = true,
 				auto_open_on_cursor = true,
 				focus_on_select = true,
 				line_stats = { enabled = true },
+			},
+			history = {
+				view_mode = "tree",
 			},
 			keymaps = {
 				view = {
