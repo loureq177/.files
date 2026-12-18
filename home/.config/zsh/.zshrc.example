@@ -1,0 +1,20 @@
+# ~/.config/zsh/.zshrc
+# This machine's own zsh config: install.sh copies this file there once. It is a real
+# file, not a link into this repo, so anything installers or tools append stays local.
+# Machine-specific setup goes above the source line, so PATH and fpath changes are
+# seen by the completion setup in shared.zsh; completion dirs for tools installed
+# outside the package manager go here:
+# fpath=("$HOME/.local/share/some-sdk/completions" $fpath)
+
+# Work or machine-only environment.
+# export AWS_PROFILE="work"
+# export KUBECONFIG="$HOME/.kube/work.yaml"
+
+# Aliases that make sense on this machine only.
+# alias vpn="sudo tailscale up"
+
+# Tools installed outside the package manager.
+# path=("$HOME/.local/share/some-sdk/bin" $path)
+
+# Shared config from this repo.
+source "$ZDOTDIR/shared.zsh"

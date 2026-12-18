@@ -28,8 +28,7 @@
     defaultBranch = main
 
 [user]
-	name = loureq177
-	email = 142215274+loureq177@users.noreply.github.com
+	useConfigOnly = true
 
 [pull]
 	rebase = false
@@ -71,6 +70,3 @@
 [credential "https://gist.github.com"]
 	helper =
 	helper = !gh auth git-credential
-
-[include]
-	path = config.local

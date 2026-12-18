@@ -1,3 +1,4 @@
+brew "argocd"
 brew "bat"
 brew "bats-core"
 brew "btop"

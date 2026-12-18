@@ -1,0 +1,8 @@
+# ~/.zshenv
+# This machine's own zshenv: install.sh copies this file there once. It is a real
+# file, not a link into this repo, so anything installers or tools append stays local.
+
+# Shared config from this repo.
+source "$HOME/.config/zsh/shared-env.zsh"
+
+# Machine-only environment goes below.

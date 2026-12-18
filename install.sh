@@ -154,6 +154,17 @@ if ! err="$(stow --simulate --restow --target ~ home 2>&1)"; then
 fi
 stow --verbose --restow --target ~ home
 
+# The files tools write to are this machine's own, not links into the repo: installers
+# and `git config --global` write there, and each one pulls in the shared config. A link
+# left from before goes first, or cp would write through it into the repo.
+_local_from_example() {
+    [ -L "$1" ] && rm "$1"
+    [ -e "$1" ] || cp "$2" "$1"
+}
+_local_from_example ~/.zshenv home/.zshenv.example
+_local_from_example ~/.config/zsh/.zshrc home/.config/zsh/.zshrc.example
+_local_from_example ~/.gitconfig home/.gitconfig.example
+
 # After stow: the daemon reads ~/.config/kanata/kanata.kbd.
 [ "$(uname -s)" = Darwin ] && { macos_kanata || _log_warn "kanata failed to install: the keys stay as they are."; }
 

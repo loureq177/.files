@@ -3,6 +3,11 @@
 .zcompdump.zwc
 .zsh_history
 .zshrc.local
+# The machine's own files, made from their .example by install.sh; the shared config
+# is shared.zsh, shared-env.zsh and .config/git/config.
+/home/.config/zsh/.zshrc
+/home/.zshenv
+/home/.gitconfig
 .fzf.zsh
 node_modules/
 .venv/

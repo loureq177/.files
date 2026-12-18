@@ -41,7 +41,7 @@ check_each() {
 
 @test "zsh config parses" {
     need zsh
-    repo_files 'home/.zshenv' 'home/.config/zsh/.zshrc' | check_each zsh -n
+    repo_files 'home/.zshenv.example' 'home/.config/zsh/shared-env.zsh' 'home/.config/zsh/shared.zsh' 'home/.config/zsh/.zshrc.example' | check_each zsh -n
 }
 
 @test "shellcheck finds no warnings" {
@@ -67,6 +67,7 @@ check_each() {
 
 @test "git config parses" {
     git config --file "$REPO/home/.config/git/config" --list >/dev/null
+    git config --file "$REPO/home/.gitconfig.example" --list >/dev/null
 }
 
 @test "ghostty config is valid" {

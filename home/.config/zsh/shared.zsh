@@ -89,11 +89,6 @@ if [[ ! -d "$ZINIT_HOME" ]]; then
 fi
 source "${ZINIT_HOME}/zinit.zsh"
 
-# Machine-specific setup comes first: it can put tools (ac-platform's kubectl and
-# aws) on PATH and add completion dirs to fpath, and the completion setup below
-# needs both.
-[ -f "$ZDOTDIR/.zshrc.local" ] && source "$ZDOTDIR/.zshrc.local"
-
 zinit light zsh-users/zsh-completions
 
 # Completion scripts the tools generate themselves. They live in ZCOMP_GEN_DIR and
@@ -262,5 +257,5 @@ bindkey '^I' __tab_complete_dispatch
 
 # Catch installers/agents that blindly write to ~/.zshrc despite ZDOTDIR.
 if [[ -f "$HOME/.zshrc" ]]; then
-    print -P "%F{yellow}note: ~/.zshrc exists and is ignored (ZDOTDIR=$ZDOTDIR); move entries to $ZDOTDIR/.zshrc.local%f"
+    print -P "%F{yellow}note: ~/.zshrc exists and is ignored (ZDOTDIR=$ZDOTDIR); move entries to $ZDOTDIR/.zshrc%f"
 fi

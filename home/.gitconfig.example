@@ -1,0 +1,7 @@
+# ~/.gitconfig
+# This machine's own git config: install.sh copies this file there once. It is a real
+# file, not a link into this repo: `git config --global` writes here, so whatever tools
+# set stays local. Git also reads the shared ~/.config/git/config by itself.
+[user]
+	name = Your Name
+	email = your-email@example.com

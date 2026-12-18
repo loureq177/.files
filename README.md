@@ -18,6 +18,6 @@ git clone https://github.com/loureq177/.files.git ~/.files
 ~/.files/install.sh
 ```
 
-It installs the programs first: Homebrew and the Brewfile on macOS, `packages-arch.txt` with pacman on Arch (and makes zsh the login shell there). Machine-local files (`~/.config/git/config.local`, `~/.config/zsh/.zshrc.local`, `~/.ssh/config`, `~/.config/ghostty/config.local`) stay out of git; all but Ghostty's have an `.example`.
+It installs the programs first: Homebrew and the Brewfile on macOS, `packages-arch.txt` with pacman on Arch (and makes zsh the login shell there). `~/.zshenv`, `~/.config/zsh/.zshrc` and `~/.gitconfig` are the machine's own files, copied once from their `.example`: tools write there, and they pull in the repo's `shared-env.zsh`, `shared.zsh` and `~/.config/git/config` (git reads that one by itself). These and the other machine-local files (`~/.ssh/config`, `~/.config/ghostty/config.local`) stay out of git; all but Ghostty's have an `.example`.
 
 The Hyprland desktop that goes with it on Arch is [desktop](https://github.com/loureq177/desktop).
