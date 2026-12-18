@@ -204,6 +204,21 @@ json.dump(settings, open(path, "w"), indent=2)
 EOF
 fi
 
+# One set of global rules for every agent: ~/.agents/AGENTS.md, from home/. Codex and
+# Gemini/Antigravity read their own file, so those link to it. Claude Code's
+# ~/.claude/CLAUDE.md stays the machine's own (it may hold private rules) and imports it.
+_log_info "Linking the agents' global rules..."
+for f in ~/.codex/AGENTS.md ~/.gemini/GEMINI.md; do
+    mkdir -p "$(dirname "$f")"
+    if [ -e "$f" ] && [ ! -L "$f" ]; then
+        _log_warn "$f exists and is not a link: left as it is."
+    else
+        ln -sfn ~/.agents/AGENTS.md "$f"
+    fi
+done
+mkdir -p ~/.claude && touch ~/.claude/CLAUDE.md
+grep -qxF '@~/.agents/AGENTS.md' ~/.claude/CLAUDE.md || printf '\n@~/.agents/AGENTS.md\n' >> ~/.claude/CLAUDE.md
+
 # zsh reads .zshenv (ZDOTDIR) only as the login shell; macOS has it already.
 zsh_path="$(command -v zsh || true)"
 if [ "$(uname -s)" = Linux ] && [ -n "$zsh_path" ] && [ "$(getent passwd "$USER" | cut -d: -f7)" != "$zsh_path" ]; then
