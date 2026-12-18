@@ -6,7 +6,7 @@ My terminal setup for Arch Linux and macOS, linked into `~` with [GNU Stow](http
 
 - **zsh**: zinit, fzf-tab, autosuggestions, syntax highlighting, starship, zoxide, eza
 - **Neovim**: LazyVim
-- **Ghostty**, **yazi**, **btop**, **bat**, **lazygit**, **git** with delta, all in GitHub Dark
+- **Ghostty**, **yazi**, **btop**, **bat**, **lazygit**, **fzf**, **git** with delta, all in Tokyo Night
 - **Claude Code**: language servers as plugins, so edits come back with the errors: Pyrefly, TypeScript, Intelephense, Lua and on Arch QML (`claude-plugins/` holds the two the official marketplace lacks)
 - **Brewfile** for macOS, **packages-arch.txt** for Arch
 - **kanata**, one `kanata.kbd` for macOS and Arch: Caps Lock is Escape tapped and Control held. On Arch FreshArchLinux runs it. On macOS kanata comes from brew, pinned, and `install.sh` adds the Karabiner driver its version needs (brew has no cask for it alone; checksum and Apple notarization checked), both raised together there and started at boot; once by hand, macOS asks to turn on the driver (Driver Extensions) and kanata (Input Monitoring). Left Control+Space+Escape stops kanata until the next boot

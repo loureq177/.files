@@ -3,33 +3,33 @@ gui:
   border: single
   theme:
     activeBorderColor:
-      - "#58a6ff"
+      - "#ff966c"
       - bold
     inactiveBorderColor:
-      - "#30363d"
+      - "#589ed7"
     searchingActiveBorderColor:
-      - "#58a6ff"
+      - "#ff966c"
       - bold
     optionsTextColor:
-      - "#58a6ff"
+      - "#82aaff"
     selectedLineBgColor:
-      - "#21262d"
+      - "#2d3f76"
     inactiveViewSelectedLineBgColor:
-      - "#161b22"
+      - "#2f334d"
       - bold
     cherryPickedCommitFgColor:
-      - "#58a6ff"
+      - "#82aaff"
     cherryPickedCommitBgColor:
-      - "#bc8cff"
+      - "#c099ff"
     markedBaseCommitFgColor:
-      - "#58a6ff"
+      - "#82aaff"
     markedBaseCommitBgColor:
-      - "#d29922"
+      - "#ffc777"
     unstagedChangesColor:
-      - "#f85149"
+      - "#c53b53"
     defaultFgColor:
-      - "#c9d1d9"
+      - "#c8d3f5"
 
 git:
   diffRenderers:
-    - command: delta --dark --paging=never --syntax-theme=github-dark --tabs=4 --true-color=always --line-numbers --hyperlinks --hyperlinks-file-link-format="lazygit-edit://{path}:{line}"
+    - command: delta --dark --paging=never --syntax-theme=tokyonight-moon --tabs=4 --true-color=always --line-numbers --hyperlinks --hyperlinks-file-link-format="lazygit-edit://{path}:{line}"

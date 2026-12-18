@@ -43,10 +43,21 @@ return {
 	after_first_screen("windwp/nvim-ts-autotag"),
 
 	{
-		"projekt0n/github-nvim-theme",
-		name = "github-theme",
+		-- LazyVim ships tokyonight lazy; loaded first here, moon (as Ghostty's TokyoNight Moon) and transparent.
+		"folke/tokyonight.nvim",
 		lazy = false,
 		priority = 1000,
+		opts = {
+			style = "moon",
+			transparent = true,
+			styles = { sidebars = "transparent", floats = "transparent" },
+		},
+	},
+
+	{
+		-- Alternative theme, loaded on demand by :colorscheme github_dark_default.
+		"projekt0n/github-nvim-theme",
+		name = "github-theme",
 		config = function()
 			require("github-theme").setup({
 				options = {
@@ -285,8 +296,8 @@ return {
 	},
 
 	-- Headings lose the full-width bar (the default backgrounds are borrowed from DiffText,
-	-- DiffAdd, ...) and the #s: the colour and the indent say the level. The theme paints all six
-	-- levels the same blue, so each level gets its own colour here.
+	-- DiffAdd, ...) and the #s: the colour and the indent say the level. Each level gets its own
+	-- colour here, whatever the theme paints.
 	-- Code blocks hug the code instead of the whole window.
 	{
 		"MeanderingProgrammer/render-markdown.nvim",
@@ -315,8 +326,8 @@ return {
 			},
 		},
 		init = function()
-			-- GitHub dark's red, orange, yellow, green, blue and purple, one per heading level.
-			local heading_colors = { "#ff7b72", "#ffa657", "#e3b341", "#7ee787", "#79c0ff", "#d2a8ff" }
+			-- Tokyo Night's red, orange, yellow, green, blue and purple, one per heading level.
+			local heading_colors = { "#ff757f", "#ff966c", "#ffc777", "#c3e88d", "#82aaff", "#c099ff" }
 			local function set_heading_highlights()
 				-- A group with no attributes: the heading gets no background at all.
 				vim.api.nvim_set_hl(0, "RenderMarkdownHeadingBg", {})

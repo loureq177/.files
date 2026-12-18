@@ -16,9 +16,9 @@ else
 fi
 export FZF_CTRL_R_OPTS="--preview 'echo {}' --preview-window down:3:hidden:wrap --bind '?:toggle-preview' --bind 'ctrl-y:execute-silent(echo -n {2..} | ${_fzf_copy_cmd})+abort' --header 'CTRL-Y: copy | ?: preview'"
 unset _fzf_copy_cmd
-# The ui.toml palette, by hand: macOS has no apply-ui. No background of its
+# Tokyo Night, by hand: macOS has no apply-ui (the desktop's ui.toml). No background of its
 # own (bg, gutter: -1): the terminal's, translucent, shows through.
-fzf_colors='bg+:#21262d,bg:-1,gutter:-1,fg:#c9d1d9,hl:#58a6ff,fg+:#c9d1d9,hl+:#58a6ff,header:#58a6ff,info:#8b949e,pointer:#58a6ff,marker:#3fb950,prompt:#58a6ff,spinner:#58a6ff,border:#30363d'
+fzf_colors='bg+:#2d3f76,bg:-1,gutter:-1,fg:#c8d3f5,hl:#65bcff,fg+:#c8d3f5,hl+:#65bcff,header:#ff966c,info:#545c7e,pointer:#ff007c,marker:#ff007c,prompt:#65bcff,spinner:#ff007c,border:#589ed7'
 export FZF_DEFAULT_OPTS="--layout=reverse --border --info=inline --bind 'ctrl-/:toggle-preview' --color=${fzf_colors}"
 
 HISTFILE="${ZSH_STATE_DIR:-${XDG_STATE_HOME:-$HOME/.local/state}/zsh}/history"
