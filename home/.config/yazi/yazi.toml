@@ -10,3 +10,17 @@ max_width = 3000
 max_height = 3000
 image_delay = 10
 image_quality = 80
+
+[opener]
+edit = [
+	{ run = '${EDITOR:-nvim} %s', desc = "$EDITOR", for = "unix", block = true },
+]
+
+[open]
+prepend_rules = [
+	{ url = "*.{md,markdown,txt,py,pyi,lua,sh,bash,zsh,fish,qml,js,mjs,cjs,ts,tsx,jsx,json,jsonc,toml,yaml,yml,xml,css,scss,sass,sql,c,h,cpp,hpp,rs,go,rb,java,kt,tex,bib,conf,ini,cfg,env,kbd,service,timer,desktop,rules,nix,svelte,vue,log,csv,tsv,gitignore,editorconfig}", use = [ "edit", "reveal" ] },
+	{ url = "**/{Makefile,Dockerfile,Containerfile,Justfile,Brewfile,PKGBUILD,.zshrc,.zshenv,.bashrc,.env,.gitignore,.editorconfig}", use = [ "edit", "reveal" ] },
+	{ mime = "text/*", use = [ "edit", "reveal" ] },
+	{ mime = "application/{json,ndjson,javascript,typescript,toml,yaml,x-yaml,xml,x-shellscript,x-sh,x-python,x-subrip}", use = [ "edit", "reveal" ] },
+	{ mime = "inode/{empty,x-empty}", use = [ "edit", "reveal" ] },
+]
