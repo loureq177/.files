@@ -143,7 +143,7 @@ EOF
 }
 
 _log_info "Linking home/ into ~..."
-mkdir -p ~/.config ~/.local/share ~/.local/state ~/.local/bin ~/.cache
+mkdir -p ~/.config ~/.local/share ~/.local/state ~/.local/bin ~/.cache ~/.agents/skills
 # Real dir, or stow links all of ~/.ssh into the repo and keys end up there
 [ -e ~/.ssh ] || mkdir -m 700 ~/.ssh
 if ! err="$(stow --simulate --restow --target ~ home 2>&1)"; then
@@ -218,6 +218,19 @@ for f in ~/.codex/AGENTS.md ~/.gemini/GEMINI.md; do
 done
 mkdir -p ~/.claude && touch ~/.claude/CLAUDE.md
 grep -qxF '@~/.agents/AGENTS.md' ~/.claude/CLAUDE.md || printf '\n@~/.agents/AGENTS.md\n' >> ~/.claude/CLAUDE.md
+
+# Link shared skills into Claude Code and Gemini/Antigravity without touching local/work skills.
+for target_dir in ~/.claude/skills ~/.gemini/config/skills; do
+    mkdir -p "$target_dir"
+    for skill in ~/.agents/skills/*; do
+        [ -d "$skill" ] || continue
+        name="$(basename "$skill")"
+        dest="$target_dir/$name"
+        if [ ! -e "$dest" ] || [ -L "$dest" ]; then
+            ln -sfn "$skill" "$dest"
+        fi
+    done
+done
 
 # zsh reads .zshenv (ZDOTDIR) only as the login shell; macOS has it already.
 zsh_path="$(command -v zsh || true)"
