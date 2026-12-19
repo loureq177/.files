@@ -43,12 +43,145 @@ setopt auto_cd
 setopt auto_push_d
 setopt push_d_ignore_dups
 
+# Reject syntactically broken lines and nonexistent bare commands before saving to history.
+__zsh_cmd_valid() {
+    setopt local_options extended_glob
+    local line="$1"
+    [[ -n "${line//[[:space:]]/}" ]] || return 1
+    zsh -f -o interactive_comments -n <<< "$line" 2>/dev/null || return 1
+
+    local -a words
+    words=(${(z)line}) 2>/dev/null || return 0
+    local tok i=1
+    while (( i <= ${#words} )); do
+        tok="${words[i]}"
+        case "$tok" in
+            [A-Za-z_][A-Za-z0-9_]#=*) (( i++ )) ;;
+            *) break ;;
+        esac
+    done
+    (( i <= ${#words} )) || return 0
+    tok="${words[i]}"
+    while [[ "$tok" == (noglob|nocorrect|exec|command|builtin|time|!) ]]; do
+        (( i++ ))
+        (( i <= ${#words} )) || return 0
+        tok="${words[i]}"
+    done
+    [[ "$tok" == [A-Za-z0-9_@.-]## ]] || return 0
+    [[ "$tok" == */* ]] && return 0
+    whence -- "$tok" >/dev/null 2>&1 && return 0
+    [[ -d "$tok" ]] && return 0
+    [[ -n "${saliases[${tok:e}]:-}" ]] && return 0
+    return 1
+}
+
 zshaddhistory() {
     local line="${1%%$'\n'}"
     case "$line" in
         ls|l|cd|pwd|clear|exit|history|y|fg|bg) return 1 ;;
-        *) return 0 ;;
     esac
+    __zsh_cmd_valid "$line"
+}
+
+# Remove syntactically invalid entries from $HISTFILE (supports extended_history, multiline,
+# and zsh metafied UTF-8). Pass --dry-run to preview without modifying $HISTFILE.
+hist-clean() {
+    local dry_run=0
+    [[ "${1:-}" == "--dry-run" ]] && dry_run=1
+    local hist="${HISTFILE:-${XDG_STATE_HOME:-$HOME/.local/state}/zsh/history}"
+    [[ -f "$hist" ]] || { print -u2 "hist-clean: not found: $hist"; return 1; }
+    python3 - "$hist" "$dry_run" <<'PY'
+import os, re, shutil, subprocess, sys, time
+
+hist_path, dry_run = sys.argv[1], sys.argv[2] == "1"
+raw = open(hist_path, "rb").read()
+
+def unmetafy(data: bytes) -> bytes:
+    out = bytearray()
+    i, n = 0, len(data)
+    while i < n:
+        b = data[i]
+        if b == 0x83 and i + 1 < n:
+            out.append(data[i + 1] ^ 0x20)
+            i += 2
+        else:
+            out.append(b)
+            i += 1
+    return bytes(out)
+
+# Split extended_history into atomic entries (preserving multiline `\` continuations).
+entries = []
+buf = []
+ext_re = re.compile(rb"^: \d+:\d+;")
+for line in raw.splitlines(keepends=True):
+    if ext_re.match(line) and buf:
+        entries.append(b"".join(buf))
+        buf = [line]
+    else:
+        buf.append(line)
+if buf:
+    entries.append(b"".join(buf))
+
+def cmd_bytes(entry: bytes) -> bytes:
+    m = ext_re.match(entry)
+    body = entry[m.end():] if m else entry
+    # Zsh stores literal newlines inside multiline history entries as `\\\n`.
+    return unmetafy(body).replace(b"\\\n", b"\n")
+
+def check_syntax(chunk_cmds: list[bytes]) -> bool:
+    script = b"".join(b"__h() {\n" + c + b"\n}\n" for c in chunk_cmds)
+    r = subprocess.run(
+        ["zsh", "-f", "-o", "interactive_comments", "-n"],
+        input=script, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+    )
+    return r.returncode == 0
+
+def find_bad(idxs: list[int], cmds: list[bytes]) -> set[int]:
+    if not idxs:
+        return set()
+    if check_syntax([cmds[i] for i in idxs]):
+        return set()
+    if len(idxs) == 1:
+        # Re-test standalone (e.g. heredoc or function def that only failed inside wrapper).
+        r = subprocess.run(
+            ["zsh", "-f", "-o", "interactive_comments", "-n"],
+            input=cmds[idxs[0]] + b"\n", stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+        )
+        return set() if r.returncode == 0 else {idxs[0]}
+    mid = len(idxs) // 2
+    return find_bad(idxs[:mid], cmds) | find_bad(idxs[mid:], cmds)
+
+cmds = [cmd_bytes(e) for e in entries]
+bad: set[int] = set()
+step = 200
+for start in range(0, len(entries), step):
+    batch = list(range(start, min(start + step, len(entries))))
+    bad |= find_bad(batch, cmds)
+
+if not bad:
+    print(f"hist-clean: all {len(entries)} entries are syntactically valid")
+    sys.exit(0)
+
+print(f"hist-clean: {len(bad)} invalid out of {len(entries)} entries")
+for i in sorted(bad)[:10]:
+    preview = cmds[i].decode("utf-8", "replace").strip().splitlines()[0][:80]
+    print(f"  - {preview}")
+if len(bad) > 10:
+    print(f"  ... and {len(bad) - 10} more")
+
+if dry_run:
+    sys.exit(0)
+
+backup = f"{hist_path}.bak.{time.strftime('%Y%m%d-%H%M%S')}"
+shutil.copy2(hist_path, backup)
+tmp = f"{hist_path}.tmp.{os.getpid()}"
+with open(tmp, "wb") as f:
+    for i, e in enumerate(entries):
+        if i not in bad:
+            f.write(e)
+os.replace(tmp, hist_path)
+print(f"hist-clean: wrote {len(entries) - len(bad)} entries (backup: {backup})")
+PY
 }
 
 function y() {
