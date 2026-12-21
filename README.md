@@ -9,6 +9,7 @@ My terminal setup for Arch Linux and macOS, linked into `~` with [GNU Stow](http
 - **Ghostty**, **yazi**, **btop**, **bat**, **lazygit**, **fzf**, **git** with delta, all in Tokyo Night
 - **Claude Code**: language servers as plugins, so edits come back with the errors: Pyrefly, TypeScript, Intelephense, Lua and on Arch QML (`claude-plugins/` holds the two the official marketplace lacks)
 - **Agent rules**: one `home/.agents/AGENTS.md` for Claude Code, Codex and Antigravity (`install.sh` links it as `~/.codex/AGENTS.md` and `~/.gemini/GEMINI.md`, and imports it in `~/.claude/CLAUDE.md`)
+- **Scroll Reverser** (macOS): the trackpad scrolls naturally and the mouse the classic way, both at once; macOS has one setting for the two. It needs Accessibility, granted once by hand
 - **Brewfile** for macOS, **packages-arch.txt** for Arch
 - **kanata**, one `kanata.kbd` for macOS and Arch: Caps Lock is Escape tapped and Control held. On Arch FreshArchLinux runs it. On macOS kanata comes from brew, pinned, and `install.sh` adds the Karabiner driver its version needs (brew has no cask for it alone; checksum and Apple notarization checked), both raised together there and started at boot; once by hand, macOS asks to turn on the driver (Driver Extensions) and kanata (Input Monitoring). Left Control+Space+Escape stops kanata until the next boot
 

@@ -168,6 +168,14 @@ _local_from_example ~/.gitconfig home/.gitconfig.example
 # After stow: the daemon reads ~/.config/kanata/kanata.kbd.
 [ "$(uname -s)" = Darwin ] && { macos_kanata || _log_warn "kanata failed to install: the keys stay as they are."; }
 
+# macOS has one scroll direction for the trackpad and every mouse: natural, for the
+# trackpad. Scroll Reverser reverses the mice only (its default: mouse on, trackpad off),
+# and starts at login; it needs Accessibility, once by hand.
+if [ "$(uname -s)" = Darwin ]; then
+    defaults write -g com.apple.swipescrolldirection -bool true
+    defaults write com.pilotmoon.scroll-reverser StartAtLogin -bool true
+fi
+
 # Ghostty's cursor shader on AC only; macOS has no power-source hook, so a check every 30 s.
 if [ "$(uname -s)" = Darwin ]; then
     _launch_agent local.ghostty-effects <<EOF || _log_warn "ghostty-effects failed to load: the cursor shader stays off."
