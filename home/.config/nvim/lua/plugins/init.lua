@@ -101,11 +101,27 @@ return {
 			{ "<leader>gF", "<cmd>CodeDiff history %<CR>", desc = "CodeDiff (File History)" },
 		},
 		opts = {
+			-- GitHub-dark-matched diff contrast: subtle line tint, high-contrast changed chars.
+			highlights = {
+				line_insert = "#132a1f",
+				line_delete = "#321a1e",
+				char_insert = "#236434",
+				char_delete = "#722b2e",
+			},
 			-- Unified with normal editor habits: ]h/[h walk hunks across files, e jumps straight
 			-- back to your normal editable buffer at the cursor line, t flips inline/side-by-side.
 			diff = {
 				layout = "inline",
 				cycle_hunks_across_files = true,
+				highlight_added_deleted_files = true,
+				compute_moves = true,
+				compact = true,
+				compact_context_lines = 3,
+				gutter_signs = {
+					insert_text = "+",
+					delete_text = "-",
+					highlight_numbers = true,
+				},
 			},
 			explorer = {
 				view_mode = "tree",
@@ -142,8 +158,8 @@ return {
 		config = function(_, opts)
 			require("codediff").setup(opts)
 
-			-- Strip foreground from DiffAdd/DiffChange/DiffDelete so syntax highlighting shines
-			-- through tinted backgrounds on every colorscheme (native and desktop fallback alike).
+			-- GitHub-style diff highlights: keep syntax fg intact, make +/- gutters and compact
+			-- hunk fold bars match GitHub dark contrast.
 			local function diff_highlights()
 				local function bg(group)
 					return vim.api.nvim_get_hl(0, { name = group, link = false }).bg
@@ -158,9 +174,96 @@ return {
 				if dt then
 					vim.api.nvim_set_hl(0, "DiffText", { bg = dt })
 				end
+				vim.api.nvim_set_hl(0, "CodeDiffGutterInsert", { fg = "#3fb950", bg = "#132a1f" })
+				vim.api.nvim_set_hl(0, "CodeDiffGutterDelete", { fg = "#f85149", bg = "#321a1e" })
+				vim.api.nvim_set_hl(0, "CodeDiffGutterInsertNumber", { fg = "#3fb950" })
+				vim.api.nvim_set_hl(0, "CodeDiffGutterDeleteNumber", { fg = "#f85149" })
+				vim.api.nvim_set_hl(0, "CodeDiffFolded", { fg = "#8b949e", bg = "#13233a" })
 			end
 			diff_highlights()
 			vim.api.nvim_create_autocmd("ColorScheme", { callback = diff_highlights })
+
+			-- Clean GitHub-style fold banner for compact unchanged sections.
+			_G._codediff_foldtext = function()
+				local n = vim.v.foldend - vim.v.foldstart + 1
+				return string.format("  ⋯  %d unchanged lines  (L%d–%d)  ", n, vim.v.foldstart, vim.v.foldend)
+			end
+
+			local inline_sign_ns = vim.api.nvim_create_namespace("codediff-inline-gutter")
+			local signed_bufs = {}
+			local function clear_inline_signs(tabpage)
+				local prev = tabpage and signed_bufs[tabpage]
+				if prev and vim.api.nvim_buf_is_valid(prev) then
+					vim.api.nvim_buf_clear_namespace(prev, inline_sign_ns, 0, -1)
+				end
+				if tabpage then
+					signed_bufs[tabpage] = nil
+				end
+			end
+
+			local function style_diff_panes(tabpage)
+				local sess = require("codediff").get_session(tabpage)
+				if not sess then
+					return
+				end
+				for _, side in ipairs({ sess.original, sess.modified }) do
+					local win = side and side.winid
+					if win and vim.api.nvim_win_is_valid(win) then
+						vim.wo[win].relativenumber = false
+						vim.wo[win].number = true
+						vim.wo[win].cursorline = false
+						vim.wo[win].foldtext = "v:lua._codediff_foldtext()"
+						vim.wo[win].fillchars = "fold: ,eob: "
+						vim.wo[win].winhighlight = "Folded:CodeDiffFolded"
+					end
+				end
+
+				-- CodeDiff places +/- gutter signs automatically in side-by-side and whole-file
+				-- modes, but clears them in inline mode; mirror + signs on inline added hunks.
+				clear_inline_signs(tabpage)
+				local mod_buf = sess.modified and sess.modified.bufnr
+				if mod_buf and vim.api.nvim_buf_is_valid(mod_buf) then
+					vim.api.nvim_buf_clear_namespace(mod_buf, inline_sign_ns, 0, -1)
+					if sess.layout == "inline" and sess.changes and #sess.changes > 0 then
+						signed_bufs[tabpage] = mod_buf
+						local line_count = vim.api.nvim_buf_line_count(mod_buf)
+						for _, ch in ipairs(sess.changes) do
+							local r = ch.modified
+							if r and r.end_line > r.start_line then
+								local s = math.max(r.start_line - 1, 0)
+								local e = math.min(r.end_line - 1, line_count)
+								if e > s then
+									pcall(vim.api.nvim_buf_set_extmark, mod_buf, inline_sign_ns, s, 0, {
+										end_row = e - 1,
+										end_col = 0,
+										sign_text = "+",
+										sign_hl_group = "CodeDiffGutterInsert",
+										number_hl_group = "CodeDiffGutterInsertNumber",
+										priority = 100,
+										strict = false,
+									})
+								end
+							end
+						end
+					end
+				end
+			end
+
+			local grp = vim.api.nvim_create_augroup("CodeDiffGitHubStyle", { clear = true })
+			vim.api.nvim_create_autocmd("User", {
+				group = grp,
+				pattern = { "CodeDiffOpen", "CodeDiffRender" },
+				callback = function(ev)
+					style_diff_panes(ev.data and ev.data.tabpage)
+				end,
+			})
+			vim.api.nvim_create_autocmd("User", {
+				group = grp,
+				pattern = "CodeDiffClose",
+				callback = function(ev)
+					clear_inline_signs(ev.data and ev.data.tabpage)
+				end,
+			})
 		end,
 	},
 
