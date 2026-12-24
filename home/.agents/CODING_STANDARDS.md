@@ -3,9 +3,9 @@
 Global engineering bar across all repositories. Repo-specific docs extend or override these rules; skip checks already enforced by linters or formatters.
 
 ## 1. Minimum Codebase
-- **Delete before adding.** Every line is a maintenance liability. Solve today's concrete requirement—avoid speculative hooks, flags, or abstractions for imagined futures.
-- **Reuse first.** Reach for the standard library and existing project primitives before adding helpers or dependencies.
-- **Apply the deletion test.** If removing a wrapper, helper, or class deletes complexity rather than duplicating it across callers, delete it.
+- **Climb the reuse ladder before writing code:** (1) Does it need to exist? (2) Already in this codebase? (3) Standard library or native platform feature? (4) Already-installed dependency? (5) Only then write the minimum readable code.
+- **Read callers first.** Check callers, tests, configs, and exports before editing so you reuse existing primitives and respect seams.
+- **Apply the deletion test.** Delete before adding. Avoid speculative hooks, flags, or abstractions for imagined futures; if removing a wrapper or helper removes complexity rather than duplicating it across callers, delete it. Never sacrifice cold readability, error handling, or trust-boundary validation for brevity.
 
 ## 2. Self-Explanatory Code
 - **Names carry the meaning.** Use full, domain-accurate English names (`window_title`, `timeout_ms`) rather than cryptic abbreviations (`wt`, `ot`, `mm`). Append units to measurements (`_ms`, `_px`, `_bytes`).
