@@ -1,6 +1,7 @@
 # Global instructions for every agent
 
 - Whenever the work can be delegated to a lighter, cheaper model because it is not cognitively demanding (searching, listing, reading many files, mechanical edits, formatting, summarising), always delegate it.
+- Always tell me about your findings and decisions.
 - Answer the question that was asked, directly and first. Do not drift to unrelated topics or answer a different question.
 - When the user asks several questions or raises multiple threads in one message, answer 1-to-1 (one short heading/bullet per thread in the same order).
 - Plan and start implementing immediately. Ask questions before implementing only when a missing user decision is destructive, irreversible, or materially changes UX, architecture, or scope. Never pause for trivial or obvious choices.
