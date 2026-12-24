@@ -4,7 +4,7 @@ My terminal setup for Arch Linux and macOS, linked into `~` with [GNU Stow](http
 
 ## What's inside
 
-- **zsh**: zinit, fzf-tab, autosuggestions, syntax highlighting, starship, zoxide, eza
+- **zsh**: zinit, fzf-tab, autosuggestions, syntax highlighting, zsh-vi-mode, starship, zoxide, eza
 - **Neovim**: LazyVim
 - **Ghostty**, **yazi**, **btop**, **bat**, **lazygit**, **fzf**, **git** with delta, all in Tokyo Night
 - **Claude Code**: language servers as plugins, so edits come back with the errors: Pyrefly, TypeScript, Intelephense, Lua and on Arch QML (`claude-plugins/` holds the two the official marketplace lacks)

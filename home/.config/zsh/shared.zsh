@@ -342,34 +342,12 @@ if [[ "${TERM_PROGRAM:-}" == ghostty ]]; then
     add-zsh-hook precmd __sync_hook
 fi
 
-# Trial: vim mode in the terminal. Set ZSH_VI_MODE=0 in $ZDOTDIR/.zshrc to revert to emacs mode.
+# Vim mode in the terminal (text objects, visual mode, vim-surround, vv to edit in $EDITOR).
+# Set ZSH_VI_MODE=0 in $ZDOTDIR/.zshrc to revert to emacs mode.
 if (( ${ZSH_VI_MODE:-1} )); then
-    bindkey -v
-    export KEYTIMEOUT=1
-
-    autoload -Uz select-bracketed select-quoted add-zle-hook-widget
-    zle -N select-bracketed
-    zle -N select-quoted
-    for _km in viopp visual; do
-        bindkey -M "$_km" -- '-' vi-up-line-or-history
-        for _c in {a,i}${(s..)^:-\'\"\`\|,./:;=+@}; do
-            bindkey -M "$_km" "$_c" select-quoted
-        done
-        for _c in {a,i}${(s..)^:-'()[]{}<>bB'}; do
-            bindkey -M "$_km" "$_c" select-bracketed
-        done
-    done
-    unset _km _c
-
-    # Beam cursor in insert mode, steady block in normal mode.
-    function __vi_cursor_shape() {
-        case "${KEYMAP:-main}" in
-            vicmd) print -n '\e[2 q' ;;
-            *)     print -n '\e[6 q' ;;
-        esac
-    }
-    add-zle-hook-widget keymap-select __vi_cursor_shape
-    add-zle-hook-widget line-init __vi_cursor_shape
+    # Initialize immediately so fzf and the custom bindings below run after zvm sets up keymaps.
+    ZVM_INIT_MODE=sourcing
+    zinit light jeffreytse/zsh-vi-mode
 else
     bindkey -e
 fi
@@ -397,21 +375,15 @@ bindkey '^[OB' down-line-or-beginning-search
 bindkey '^X^E' edit-command-line
 
 if (( ${ZSH_VI_MODE:-1} )); then
-    # Keep ergonomic insert-mode editing and normal-mode history/editor bindings.
-    bindkey -M viins '^?' backward-delete-char
-    bindkey -M viins '^H' backward-delete-char
-    bindkey -M viins '^W' backward-kill-word
+    # Keep backward-kill-line on ^U and prefix history search in normal mode.
+    # Leave zvm's own viins (^A/^E/^K/^W/^?/...) and vicmd (v visual, vv edit in $EDITOR) intact.
     bindkey -M viins '^U' backward-kill-line
-    bindkey -M viins '^A' beginning-of-line
-    bindkey -M viins '^E' end-of-line
-    bindkey -M viins '^K' kill-line
     bindkey -M vicmd 'k' up-line-or-beginning-search
     bindkey -M vicmd 'j' down-line-or-beginning-search
     bindkey -M vicmd '^[[A' up-line-or-beginning-search
     bindkey -M vicmd '^[[B' down-line-or-beginning-search
     bindkey -M vicmd '^[OA' up-line-or-beginning-search
     bindkey -M vicmd '^[OB' down-line-or-beginning-search
-    bindkey -M vicmd 'v' edit-command-line
 fi
 
 function __fancy_ctrl_z() {
