@@ -27,6 +27,3 @@ config.local
 *.local
 
 !**/.local/
-
-# Claude Code runs parallel sessions in worktrees here.
-.claude/worktrees/
