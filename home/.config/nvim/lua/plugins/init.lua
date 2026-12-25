@@ -492,14 +492,10 @@ return {
 			terminal = { win = { wo = { winbar = "" } } },
 			explorer = { replace_netrw = true },
 			picker = {
-				hidden = true,
 				ignored = false,
 				sources = {
 					explorer = {
 						layout = { layout = { width = 30 } },
-					},
-					files = {
-						hidden = true,
 					},
 				},
 			},
