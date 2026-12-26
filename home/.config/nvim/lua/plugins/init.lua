@@ -360,6 +360,8 @@ return {
 		end,
 		opts = {
 			servers = {
+				-- Upstream mason-registry points jdtls at an expired Eclipse snapshot URL (404).
+				jdtls = { mason = false },
 				pyrefly = {},
 				ruff = {
 					on_attach = function(client, _)

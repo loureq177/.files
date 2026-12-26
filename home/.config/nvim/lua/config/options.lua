@@ -1,9 +1,11 @@
 vim.g.lazyvim_php_lsp = "intelephense"
 vim.g.lazyvim_python_lsp = "pyrefly"
-vim.opt.shiftwidth = 4
-vim.opt.softtabstop = 4
-vim.opt.tabstop = 4
-vim.opt.scrolloff = 5
-vim.opt.mousescroll = "ver:1,hor:1"
-vim.opt.cmdheight = 0
-vim.opt.swapfile = false
+vim.g.lazyvim_lua_lsp = "emmylua_ls"
+
+vim.o.shiftwidth = 4
+vim.o.softtabstop = 4
+vim.o.tabstop = 4
+vim.o.scrolloff = 5
+vim.o.mousescroll = "ver:1,hor:1"
+vim.o.cmdheight = 0
+vim.o.swapfile = false
