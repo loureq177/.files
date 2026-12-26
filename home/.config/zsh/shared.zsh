@@ -16,9 +16,8 @@ else
 fi
 export FZF_CTRL_R_OPTS="--preview 'echo {}' --preview-window down:3:hidden:wrap --bind '?:toggle-preview' --bind 'ctrl-y:execute-silent(echo -n {2..} | ${_fzf_copy_cmd})+abort' --header 'CTRL-Y: copy | ?: preview'"
 unset _fzf_copy_cmd
-# Tokyo Night, by hand: macOS has no apply-ui (the desktop's ui.toml). No background of its
-# own (bg, gutter: -1): the terminal's, translucent, shows through.
-fzf_colors='bg+:#2d3f76,bg:-1,gutter:-1,fg:#c8d3f5,hl:#65bcff,fg+:#c8d3f5,hl+:#65bcff,header:#ff966c,info:#545c7e,pointer:#ff007c,marker:#ff007c,prompt:#65bcff,spinner:#ff007c,border:#589ed7'
+# ANSI palette indices follow Ghostty's active desktop theme live (no background: terminal shows through).
+fzf_colors='fg:-1,bg:-1,gutter:-1,hl:4,fg+:-1:bold,bg+:8,hl+:12,header:3,info:8,pointer:5,marker:5,prompt:4,spinner:5,border:8'
 export FZF_DEFAULT_OPTS="--layout=reverse --border --info=inline --bind 'ctrl-/:toggle-preview' --color=${fzf_colors}"
 
 HISTFILE="${ZSH_STATE_DIR:-${XDG_STATE_HOME:-$HOME/.local/state}/zsh}/history"
