@@ -2,11 +2,11 @@
 
 ## Workflow (in order)
 
-1. **Ticket**: Find or create the matching ticket and mark it in progress before branching.
+1. **Ticket**: Find or create the matching ticket and mark it in progress before branching; tag items waiting on user input or decisions with `needs-me`.
 2. **Align**: For multi-file work or new behavior, post a brief plan (files, approach, trade-offs) and get a "go".
 3. **Implement**: Branch/worktree off `main`; apply every rule in `~/.agents/CODING_STANDARDS.md`.
 4. **Verify live** by actually using the new code on a running environment and trying to break it (restore temporary state afterwards). If live verification is blocked, stop and report — never waive it for subagents.
-5. **Deliver**: Commit (no AI attribution), push, and open a PR. Follow the repo's PR template when present; minimal labels (`Ticket:`, `Why:`, `What:`, `Try live:`), no markdown headings, no second person, no private links, omit test-suite boilerplate.
+5. **Deliver**: Commit (no AI attribution), push, and open a PR. Follow the repo's PR template when present; minimal labels (`Ticket:`, `Why:`, `What:`, `Try live:`), fenced code blocks for `Try live:` commands, before/after images for visual changes, no markdown headings, no second person, no private links, omit test-suite boilerplate.
 
 ## Rules
 
