@@ -24,6 +24,7 @@ Global bar across repos. Repo docs extend or override; skip checks linters/forma
 - **Fail loudly at boundaries:** validate external inputs, assert invariants early, propagate/handle errors explicitly (no silent swallows or bogus fallbacks).
 - **Exhaustive switches/matches:** avoid catch-alls that mask new states.
 - **Local, bounded state:** declare close to use, avoid shared mutable globals or sprawling closures, release resources cleanly.
+- **Concurrency & MTBF:** serialize shared state/scripts with locks or queues; never drop rapid inputs via non-blocking try-locks or un-cleared cooldowns; guard async reads against overwriting newer in-flight writes (busy/generation checks); verify target identity (PID/ID) before signalling or killing.
 
 ## 5. Regression-Driven Tests
 - **Real regressions only:** fail when behavior breaks, stay green across internal refactors. Omit/delete tests mirroring internals, language/library basics, duplicates, or tautologies.
@@ -37,4 +38,4 @@ Before committing/opening a PR, pass all six:
 3. **Cold readability:** human reviews the diff without AI.
 4. **Minimalism:** nothing new can be deleted without hurting clarity.
 5. **Test value:** every added/changed test guards a real regression at a public seam.
-6. **Verification:** linters, tests, and live checks passed on final diff.
+6. **Verification:** linters, tests, and live checks (including rapid/concurrent input stress tests) passed on final diff.
