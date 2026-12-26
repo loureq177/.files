@@ -14,7 +14,10 @@ ripgrep
 yazi
 zoxide
 chafa
+ffmpeg
+poppler
 resvg
+wl-clipboard
 man-db
 tealdeer
 fastfetch
