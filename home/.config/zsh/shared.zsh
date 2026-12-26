@@ -314,8 +314,10 @@ zstyle ':completion:*' menu no
 zstyle ':completion:*' group-name ''
 zstyle ':completion:*:descriptions' format '[%d]'
 zstyle ':completion:*:*:*:*:processes' command 'ps -ef'
+# Match only the completion token, never words inside "-- description".
+zstyle ':fzf-tab:*' fzf-flags --delimiter='(\x00|\s+--\s+)' --nth=2
 zstyle ':fzf-tab:complete:(cd|__zoxide_z|__zoxide_zi):*' fzf-preview 'eza -1 --icons --color=always --group-directories-first -- "$realpath"'
-zstyle ':fzf-tab:complete:*:*' fzf-preview 'if [ -d "$realpath" ]; then eza -1 --icons --color=always --group-directories-first -- "$realpath"; elif [ -f "$realpath" ]; then bat --color=always --style=numbers --line-range=:100 -- "$realpath"; fi'
+zstyle ':fzf-tab:complete:(ls|eza|cat|bat|less|head|tail|nvim|vim|cp|mv|rm|yazi|xdg-open|git-(add|diff|checkout|restore)):*' fzf-preview 'if [ -d "$realpath" ]; then eza -1 --icons --color=always --group-directories-first -- "$realpath"; elif [ -f "$realpath" ]; then bat --color=always --style=numbers --line-range=:100 -- "$realpath"; fi'
 
 zinit light Aloxaf/fzf-tab
 zinit ice wait lucid atload'_zsh_autosuggest_start'
