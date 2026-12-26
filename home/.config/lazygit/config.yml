@@ -1,35 +1,36 @@
+# ANSI palette colors follow Ghostty's active desktop theme automatically.
 gui:
   nerdFontsVersion: "3"
   border: single
   theme:
     activeBorderColor:
-      - "#ff966c"
+      - blue
       - bold
     inactiveBorderColor:
-      - "#589ed7"
+      - black
+      - bold
     searchingActiveBorderColor:
-      - "#ff966c"
+      - yellow
       - bold
     optionsTextColor:
-      - "#82aaff"
+      - blue
     selectedLineBgColor:
-      - "#2d3f76"
+      - reverse
     inactiveViewSelectedLineBgColor:
-      - "#2f334d"
-      - bold
+      - reverse
     cherryPickedCommitFgColor:
-      - "#82aaff"
+      - blue
     cherryPickedCommitBgColor:
-      - "#c099ff"
+      - magenta
     markedBaseCommitFgColor:
-      - "#82aaff"
+      - blue
     markedBaseCommitBgColor:
-      - "#ffc777"
+      - yellow
     unstagedChangesColor:
-      - "#c53b53"
+      - red
     defaultFgColor:
-      - "#c8d3f5"
+      - default
 
 git:
   diffRenderers:
-    - command: delta --dark --paging=never --syntax-theme=tokyonight-moon --tabs=4 --true-color=always --line-numbers --hyperlinks --hyperlinks-file-link-format="lazygit-edit://{path}:{line}"
+    - command: delta --dark --paging=never --tabs=4 --true-color=always --line-numbers --hyperlinks --hyperlinks-file-link-format="lazygit-edit://{path}:{line}"
