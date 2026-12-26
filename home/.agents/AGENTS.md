@@ -6,12 +6,11 @@
 2. **Align**: For multi-file work or new behavior, post a brief plan (files, approach, trade-offs) and get a "go".
 3. **Implement**: Branch/worktree off `main`; apply every rule in `~/.agents/CODING_STANDARDS.md`.
 4. **Verify live** by actually using the new code on a running environment and trying to break it (restore temporary state afterwards). If live verification is blocked, stop and report — never waive it for subagents.
-5. **Deliver**: Commit (no AI attribution), push, and open a PR. Follow the repo's PR template when present; minimal labels (`Ticket:`, `Why:`, `What:`, `Try live:`), short plain sentences, no markdown headings, no second person, no private links, omit test-suite boilerplate.
+5. **Deliver**: Commit (no AI attribution), push, and open a PR. Follow the repo's PR template when present; minimal labels (`Ticket:`, `Why:`, `What:`, `Try live:`), no markdown headings, no second person, no private links, omit test-suite boilerplate.
 
 ## Rules
 
+- Follow **ISO 24495-1:2023 Plain language** everywhere (chat, PRs, comments, docs) — relevant, findable, understandable, usable; answer first, address multi-part messages 1-to-1, and share findings and decision chains.
 - Never comment on issues or PRs on the user's behalf.
 - Keep this file purely behavioral (no stack, tools, or tracker names).
 - Delegate mechanical work (search, bulk reads, formatting, summaries) to lighter models; serialize work that shares live state or files.
-- Answer first and directly; address multi-part messages 1-to-1; share findings and decision chains.
-- Use as few words as possible everywhere (chat, PRs, comments).
