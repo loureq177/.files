@@ -485,10 +485,18 @@ return {
 		"folke/snacks.nvim",
 		opts = {
 			image = { enabled = true },
-			-- <leader>uz reads a markdown file in a centered 100-column strip: the file keeps one line
-			-- per paragraph, nvim wraps it there. No dimming of everything but the paragraph.
+			-- <leader>uz reads prose in a centered 100-column strip without a dimmed backdrop overlay.
 			zen = { toggles = { dim = false } },
-			styles = { zen = { width = 100 } },
+			styles = {
+				zen = {
+					width = 100,
+					backdrop = {
+						transparent = false,
+						blend = 0,
+						win = { wo = { winhighlight = "Normal:Normal" } },
+					},
+				},
+			},
 			terminal = { win = { wo = { winbar = "" } } },
 			explorer = { replace_netrw = true },
 			picker = {

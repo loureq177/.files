@@ -1,28 +1,31 @@
+-- LazyVim sets linebreak globally and wrap on text/plaintex/typst/gitcommit/markdown;
+-- extend with tex/rst, add breakindent, and open normal prose buffers in zen mode.
 vim.api.nvim_create_autocmd("FileType", {
-	pattern = { "markdown", "text" },
-	callback = function()
-		vim.opt_local.spell = false
-	end,
-})
-
--- A wrapped line of a bullet hangs under its text, not under the dash.
-vim.api.nvim_create_autocmd("FileType", {
-	pattern = "markdown",
-	callback = function()
+	pattern = { "markdown", "text", "tex", "plaintex", "typst", "rst" },
+	callback = function(ev)
 		vim.opt_local.wrap = true
-		vim.opt_local.linebreak = true
 		vim.opt_local.breakindent = true
-		vim.opt_local.breakindentopt = "list:-1"
-	end,
-})
+		if ev.match == "markdown" or ev.match == "text" then
+			vim.opt_local.spell = false
+		end
+		if ev.match == "markdown" then
+			vim.opt_local.breakindentopt = "list:-1"
+		end
 
--- A paragraph is one line, as Overleaf writes it: wrapped at words, not run off the screen.
-vim.api.nvim_create_autocmd("FileType", {
-	pattern = { "tex", "plaintex", "typst", "rst" },
-	callback = function()
-		vim.opt_local.wrap = true
-		vim.opt_local.linebreak = true
-		vim.opt_local.breakindent = true
+		if vim.bo[ev.buf].buftype ~= "" or #vim.api.nvim_list_uis() == 0 then
+			return
+		end
+		vim.schedule(function()
+			if not vim.api.nvim_buf_is_valid(ev.buf) or vim.api.nvim_get_current_buf() ~= ev.buf then
+				return
+			end
+			if vim.api.nvim_win_get_config(0).relative ~= "" then
+				return
+			end
+			if Snacks and Snacks.zen and not (Snacks.zen.win and Snacks.zen.win:valid()) then
+				Snacks.zen()
+			end
+		end)
 	end,
 })
 
