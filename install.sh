@@ -190,31 +190,13 @@ if [ "$(uname -s)" = Darwin ]; then
 EOF
 fi
 
-# Language servers for Claude Code; Lua's and TypeScript's come with the packages above
+# Language servers; Lua's and TypeScript's come with the packages above
 _log_info "Installing language servers..."
 uv tool install pyrefly || _log_warn "pyrefly failed to install."
 npm install -g --prefix ~/.local --loglevel=error intelephense >/dev/null || _log_warn "intelephense failed to install."
-if command -v claude &>/dev/null; then
-    claude plugin marketplace add anthropics/claude-plugins-official >/dev/null || _log_warn "Claude Code's official marketplace failed to add."
-    claude plugin marketplace add "$PWD/claude-plugins" >/dev/null || _log_warn "Claude Code's claude-plugins marketplace failed to add."
-    plugins="lua-lsp@claude-plugins-official php-lsp@claude-plugins-official typescript-lsp@claude-plugins-official pyrefly-lsp@files"
-    [ "$(uname -s)" = Linux ] && plugins="$plugins qml-lsp@files"
-    for p in $plugins; do
-        claude plugin install "$p" >/dev/null || _log_warn "Claude Code plugin $p failed to install."
-    done
-    python3 - ~/.claude/settings.json <<'EOF' || _log_warn "Claude Code attribution setting failed."
-import json, os, sys
-path = sys.argv[1]
-settings = json.load(open(path)) if os.path.exists(path) else {}
-settings["attribution"] = {"commit": "", "pr": ""}
-os.makedirs(os.path.dirname(path), exist_ok=True)
-json.dump(settings, open(path, "w"), indent=2)
-EOF
-fi
 
 # One set of global rules for every agent: ~/.agents/AGENTS.md, from home/. Codex and
-# Gemini/Antigravity read their own file, so those link to it. Claude Code's
-# ~/.claude/CLAUDE.md stays the machine's own (it may hold private rules) and imports it.
+# Gemini/Antigravity read their own file, so those link to it.
 _log_info "Linking the agents' global rules..."
 for f in ~/.codex/AGENTS.md ~/.gemini/GEMINI.md; do
     mkdir -p "$(dirname "$f")"
@@ -224,20 +206,17 @@ for f in ~/.codex/AGENTS.md ~/.gemini/GEMINI.md; do
         ln -sfn ~/.agents/AGENTS.md "$f"
     fi
 done
-mkdir -p ~/.claude && touch ~/.claude/CLAUDE.md
-grep -qxF '@~/.agents/AGENTS.md' ~/.claude/CLAUDE.md || printf '\n@~/.agents/AGENTS.md\n' >> ~/.claude/CLAUDE.md
 
-# Link shared skills into Claude Code and Gemini/Antigravity without touching local/work skills.
-for target_dir in ~/.claude/skills ~/.gemini/config/skills; do
-    mkdir -p "$target_dir"
-    for skill in ~/.agents/skills/*; do
-        [ -d "$skill" ] || continue
-        name="$(basename "$skill")"
-        dest="$target_dir/$name"
-        if [ ! -e "$dest" ] || [ -L "$dest" ]; then
-            ln -sfn "$skill" "$dest"
-        fi
-    done
+# Link shared skills into Gemini/Antigravity without touching local/work skills.
+target_dir="$HOME/.gemini/config/skills"
+mkdir -p "$target_dir"
+for skill in ~/.agents/skills/*; do
+    [ -d "$skill" ] || continue
+    name="$(basename "$skill")"
+    dest="$target_dir/$name"
+    if [ ! -e "$dest" ] || [ -L "$dest" ]; then
+        ln -sfn "$skill" "$dest"
+    fi
 done
 
 # zsh reads .zshenv (ZDOTDIR) only as the login shell; macOS has it already.
