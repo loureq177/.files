@@ -346,8 +346,19 @@ fi
 # Vim mode in the terminal (text objects, visual mode, vim-surround, vv to edit in $EDITOR).
 # Set ZSH_VI_MODE=0 in $ZDOTDIR/.zshrc to revert to emacs mode.
 if (( ${ZSH_VI_MODE:-1} )); then
-    # Initialize immediately so fzf and the custom bindings below run after zvm sets up keymaps.
+    # Initialize eagerly so vicmd/visual bindings exist immediately and fzf/custom bindings
+    # below layer cleanly on top of zvm's keymaps.
     ZVM_INIT_MODE=sourcing
+    ZVM_LAZY_KEYBINDINGS=false
+    function zvm_config() {
+        ZVM_LINE_INIT_MODE=$ZVM_MODE_INSERT
+        ZVM_SYSTEM_CLIPBOARD_ENABLED=true
+        # Standout (reverse video) follows Ghostty's active desktop theme and stays legible
+        # on translucent dark or light backgrounds instead of zvm's hardcoded #4e4e4e gray.
+        ZVM_VI_HIGHLIGHT_FOREGROUND=
+        ZVM_VI_HIGHLIGHT_BACKGROUND=
+        ZVM_VI_HIGHLIGHT_EXTRASTYLE=standout
+    }
     zinit light jeffreytse/zsh-vi-mode
 else
     bindkey -e
