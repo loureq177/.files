@@ -27,6 +27,8 @@ keybind = shift+insert=paste_from_clipboard
 
 keybind = ctrl+shift+k=scroll_page_fractional:-0.5
 keybind = ctrl+shift+j=scroll_page_fractional:0.5
+# Open scrollback + active screen in Neovim via xdg-open; overrides default new_split:right (moved to ctrl+shift+d).
+keybind = ctrl+shift+o=write_screen_file:open,plain
 
 keybind = performable:shift+left=goto_split:left
 keybind = performable:shift+down=goto_split:bottom

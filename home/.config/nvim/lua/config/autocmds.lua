@@ -19,7 +19,7 @@ vim.api.nvim_create_autocmd("FileType", {
 			if not vim.api.nvim_buf_is_valid(ev.buf) or vim.api.nvim_get_current_buf() ~= ev.buf then
 				return
 			end
-			if vim.api.nvim_win_get_config(0).relative ~= "" then
+			if vim.bo[ev.buf].buftype ~= "" or vim.api.nvim_win_get_config(0).relative ~= "" then
 				return
 			end
 			if Snacks and Snacks.zen and not (Snacks.zen.win and Snacks.zen.win:valid()) then
@@ -44,3 +44,5 @@ vim.api.nvim_create_autocmd("LspAttach", {
 -- Name the terminal tab (Rex or Ghostty) after the project's directory.
 vim.opt.title = true
 vim.opt.titlestring = "%{fnamemodify(getcwd(), ':t')}"
+
+require("config.ghostty_scrollback").setup()
