@@ -1,4 +1,19 @@
 [[mgr.prepend_keymap]]
+on = "<Enter>"
+run = "plugin smart-enter"
+desc = "Enter directory or open file"
+
+[[mgr.prepend_keymap]]
+on = "y"
+run = "plugin copy-uri -- --yank"
+desc = "Yank and copy file URI(s) to clipboard"
+
+[[mgr.prepend_keymap]]
+on = ["m", "S"]
+run = "linemode size_and_mtime"
+desc = "Linemode: size and mtime"
+
+[[mgr.prepend_keymap]]
 on = "D"
 run = "remove"
 desc = "Trash (never delete permanently)"
