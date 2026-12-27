@@ -13,22 +13,9 @@ local function without_sqlfluff(list)
 	end, list)
 end
 
--- Not on the first screen: each attaches, as it loads, to the buffers already open.
-local function after_first_screen(name)
-	return {
-		name,
-		event = function()
-			return { "VeryLazy" }
-		end,
-	}
-end
-
 return {
 	{
 		"lewis6991/gitsigns.nvim",
-		event = function()
-			return { "VeryLazy" }
-		end,
 		keys = {
 			{
 				"<leader>gd",
@@ -43,16 +30,11 @@ return {
 			},
 		},
 	},
-	after_first_screen("gbprod/yanky.nvim"),
-	after_first_screen("folke/todo-comments.nvim"),
-	after_first_screen("nvim-mini/mini.hipatterns"),
-	after_first_screen("stevearc/aerial.nvim"),
-	after_first_screen("windwp/nvim-ts-autotag"),
 
 	{
-		-- LazyVim ships tokyonight lazy; loaded first here, moon (as Ghostty's TokyoNight Moon) and transparent.
+		-- LazyVim ships tokyonight lazy; load eagerly only when hal's after/plugin/ui.lua is absent (e.g. macOS).
 		"folke/tokyonight.nvim",
-		lazy = false,
+		lazy = vim.g._has_desktop_ui == true,
 		priority = 1000,
 		opts = {
 			style = "moon",
@@ -382,7 +364,7 @@ return {
 
 	{
 		"HakonHarnes/img-clip.nvim",
-		event = "VeryLazy",
+		cmd = "PasteImage",
 		opts = {
 			default = {
 				dir_path = "assets",
@@ -432,6 +414,7 @@ return {
 	-- Code blocks hug the code instead of the whole window.
 	{
 		"MeanderingProgrammer/render-markdown.nvim",
+		ft = { "markdown", "norg", "rmd", "org" },
 		opts = {
 			heading = {
 				-- An empty icon in the place of the #s hides them and leaves the text flush left.
@@ -456,7 +439,8 @@ return {
 				language_pad = 1,
 			},
 		},
-		init = function()
+		config = function(_, opts)
+			require("render-markdown").setup(opts)
 			-- Tokyo Night's red, orange, yellow, green, blue and purple, one per heading level.
 			local heading_colors = { "#ff757f", "#ff966c", "#ffc777", "#c3e88d", "#82aaff", "#c099ff" }
 			local function set_heading_highlights()
@@ -472,6 +456,7 @@ return {
 
 			-- render-markdown draws its own bar beside the indented text. snacks' guides next to it
 			-- show on some lines and not on others, which makes the bar look jagged.
+			vim.b.snacks_indent = false
 			vim.api.nvim_create_autocmd("FileType", {
 				pattern = "markdown",
 				callback = function(ev)
@@ -483,11 +468,35 @@ return {
 
 	{
 		"folke/snacks.nvim",
-		opts = {
-			image = { enabled = true },
+		opts = function(_, opts)
+			opts.image = { enabled = true }
+			opts.scroll = {
+				animate = { duration = { step = 10, total = 150 }, easing = "linear" },
+				-- Match the 200ms key-repeat delay so holding <C-d>/<C-u> enters repeat cadence immediately.
+				animate_repeat = { delay = 250, duration = { step = 5, total = 60 }, easing = "linear" },
+			}
 			-- <leader>uz reads prose in a centered 100-column strip without a dimmed backdrop overlay.
-			zen = { toggles = { dim = false } },
-			styles = {
+			opts.zen = {
+				toggles = { dim = false },
+				on_open = function(win)
+					-- snacks.zen syncs the hidden parent window on every CursorMoved, which causes
+					-- duplicate snacks.scroll animations on both windows while holding <C-d>/<C-u>.
+					local parent = vim.iter(vim.fn.win_findbuf(win.buf)):find(function(w)
+						return w ~= win.win and vim.api.nvim_win_get_config(w).relative == ""
+					end)
+					vim.schedule(function()
+						if win:win_valid() then
+							vim.api.nvim_clear_autocmds({ group = win.augroup, event = "CursorMoved" })
+						end
+					end)
+					win:on("WinClosed", function()
+						if parent and vim.api.nvim_win_is_valid(parent) and win:win_valid() then
+							pcall(vim.api.nvim_win_set_cursor, parent, vim.api.nvim_win_get_cursor(win.win))
+						end
+					end, { win = true })
+				end,
+			}
+			opts.styles = {
 				zen = {
 					width = 100,
 					backdrop = {
@@ -496,28 +505,29 @@ return {
 						win = { wo = { winhighlight = "Normal:Normal" } },
 					},
 				},
-			},
-			terminal = { win = { wo = { winbar = "" } } },
-			explorer = { replace_netrw = true },
-			picker = {
+			}
+			opts.terminal = { win = { wo = { winbar = "" } } }
+			opts.explorer = { replace_netrw = true }
+			opts.picker = {
 				ignored = false,
 				sources = {
 					explorer = {
 						layout = { layout = { width = 30 } },
 					},
 				},
-			},
-			dashboard = {
+			}
+			opts.dashboard = {
 				enabled = true,
 				preset = {
-					header = table.concat(require("config.matrix_intro").logo, "\n"),
+					header = vim.fn.argc(-1) == 0 and table.concat(require("config.matrix_intro").logo, "\n") or "",
 				},
 				sections = {
 					{ section = "header" },
 					{ section = "keys", gap = 1, padding = 1 },
 					{ section = "startup" },
 				},
-			},
-		},
+			}
+			return opts
+		end,
 	},
 }
