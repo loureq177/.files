@@ -36,6 +36,6 @@ Before committing/opening a PR, pass all six:
 1. **Net code health:** simpler, clearer, no larger than needed.
 2. **Scope discipline:** single concern; mechanical refactors separate from behavioral changes.
 3. **Cold readability:** human reviews the diff without AI.
-4. **Minimalism:** nothing new can be deleted without hurting clarity.
+4. **Minimalism (anti-slop):** smallest surgical diff that fixes the root cause; reject speculative helpers, boilerplate, and unnecessary "+hundreds of lines" bloat — nothing new can be deleted without hurting clarity.
 5. **Test value:** every added/changed test guards a real regression at a public seam.
 6. **Verification:** linters, tests, and live checks (including rapid/concurrent input stress tests) passed on final diff.
