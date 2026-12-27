@@ -21,9 +21,22 @@ if not (vim.uv or vim.loop).fs_stat(lazypath) then
 end
 vim.opt.rtp:prepend(lazypath)
 
+-- Disable unused language providers before any runtime/plugin loads.
+for _, provider in ipairs({ "node", "perl", "python3", "ruby" }) do
+	vim.g["loaded_" .. provider .. "_provider"] = 0
+end
+
+-- On Arch/hal, after/plugin/ui.lua applies the desktop theme synchronously; skip loading
+-- tokyonight first so startup never pays for two colorschemes.
+local has_desktop_ui = vim.g._has_desktop_ui == true
+
 require("lazy").setup({
 	spec = {
-		{ "LazyVim/LazyVim", import = "lazyvim.plugins", opts = { colorscheme = "tokyonight" } },
+		{
+			"LazyVim/LazyVim",
+			import = "lazyvim.plugins",
+			opts = { colorscheme = has_desktop_ui and function() end or "tokyonight" },
+		},
 		{ import = "plugins" },
 	},
 	defaults = {
@@ -31,20 +44,31 @@ require("lazy").setup({
 		version = false,
 	},
 	install = { colorscheme = { "tokyonight", "habamax" } },
-	checker = {
-		enabled = true,
-		notify = false,
-	},
+	-- sysupdate runs `Lazy! sync` out of band; skip startup update/spec scanners.
+	checker = { enabled = false },
+	change_detection = { enabled = false },
+	pkg = { enabled = false },
+	rocks = { enabled = false },
 	performance = {
+		cache = { enabled = true },
 		rtp = {
 			disabled_plugins = {
+				"autoread",
+				"dir",
 				"gzip",
+				"man",
 				"matchit",
 				"matchparen",
+				"net",
 				"netrwPlugin",
+				"osc52",
+				"rplugin",
+				"spellfile",
+				"tar",
 				"tarPlugin",
 				"tohtml",
 				"tutor",
+				"zip",
 				"zipPlugin",
 			},
 		},
