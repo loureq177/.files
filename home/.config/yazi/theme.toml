@@ -17,7 +17,7 @@ count_cut      = { fg = "black", bg = "red", bold = true }
 count_selected = { fg = "black", bg = "yellow", bold = true }
 
 border_symbol = "│"
-border_style  = { fg = "darkgray" }
+border_style  = { fg = "black" }
 
 [mode]
 normal_main = { fg = "black", bg = "blue", bold = true }
@@ -30,8 +30,24 @@ unset_main  = { fg = "black", bg = "red", bold = true }
 unset_alt   = { fg = "red", bg = "black" }
 
 [indicator]
-parent  = { fg = "blue", reversed = true }
-current = { fg = "blue", reversed = true, bold = true }
+parent  = { fg = "blue", bold = true }
+current = { bg = "black", bold = true }
+preview = {}
+
+[icon]
+prepend_dirs = [
+	{ name = "Desktop", text = "", fg = "blue" },
+	{ name = "Documents", text = "", fg = "blue" },
+	{ name = "Downloads", text = "", fg = "blue" },
+	{ name = "Music", text = "", fg = "blue" },
+	{ name = "Pictures", text = "", fg = "blue" },
+	{ name = "Public", text = "", fg = "blue" },
+	{ name = "Videos", text = "", fg = "blue" },
+]
+prepend_conds = [
+	{ if = "dir & hovered", text = "", fg = "blue" },
+	{ if = "dir", text = "", fg = "blue" },
+]
 
 [status]
 perm_sep   = { fg = "darkgray" }
@@ -49,10 +65,11 @@ active   = { fg = "black", bg = "blue", bold = true }
 inactive = { fg = "darkgray", bg = "black" }
 
 [which]
-border          = { fg = "darkgray" }
+border          = { fg = "black" }
 mask            = { bg = "black" }
-cand            = { fg = "blue" }
+cand            = { fg = "blue", bold = true }
 rest            = { fg = "darkgray" }
+desc            = { fg = "white" }
 separator       = "  "
 separator_style = { fg = "darkgray" }
 
@@ -68,17 +85,17 @@ selected = { reversed = true }
 
 [cmp]
 border = { fg = "darkgray" }
-active = { fg = "blue", reversed = true, bold = true }
+active = { bg = "black", bold = true }
 
 [tasks]
 border  = { fg = "darkgray" }
 title   = { fg = "blue", bold = true }
-hovered = { reversed = true }
+hovered = { bg = "black", bold = true }
 
 [help]
 border  = { fg = "darkgray" }
 chord   = { fg = "blue" }
-hovered = { reversed = true, bold = true }
+hovered = { bg = "black", bold = true }
 
 [filetype]
 rules = [
@@ -86,6 +103,5 @@ rules = [
 	{ mime = "**/{audio,video}/*", fg = "yellow" },
 	{ mime = "**/application/{zip,rar,7z*,tar,gzip,xz,zstd,bzip*,lzma,compress,archive,cpio,arj,xar,ms-cab*}", fg = "red" },
 	{ mime = "**/application/{pdf,doc,docx,xls,xlsx,ppt,pptx}", fg = "green" },
-	{ url = "*", is = "exec", fg = "green", bold = true },
-	{ url = "*/", fg = "blue", bold = true },
+	{ url = "*", is = "exec", fg = "green" },
 ]
