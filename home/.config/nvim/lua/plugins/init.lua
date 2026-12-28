@@ -429,6 +429,44 @@ return {
 		},
 		config = function(_, opts)
 			require("render-markdown").setup(opts)
+
+			-- Preserve themes that already color heading levels distinctly (e.g. Tokyo Night);
+			-- for monochrome-heading themes (e.g. GitHub Dark/Light, hal desktop fallback),
+			-- derive 6 distinct colors from the active theme's semantic groups with zero hex.
+			local heading_fallback_groups = {
+				"Keyword",
+				"Type",
+				"DiagnosticWarn",
+				"Added",
+				"Constant",
+				"Function",
+				"DiagnosticInfo",
+				"String",
+				"DiagnosticError",
+				"PreProc",
+			}
+			local function apply_theme_heading_colors()
+				local h1 = vim.api.nvim_get_hl(0, { name = "@markup.heading.1.markdown", link = false }).fg
+				local h2 = vim.api.nvim_get_hl(0, { name = "@markup.heading.2.markdown", link = false }).fg
+				if h1 and h2 and h1 ~= h2 then
+					return
+				end
+				local seen, level = {}, 1
+				for _, group in ipairs(heading_fallback_groups) do
+					local fg = vim.api.nvim_get_hl(0, { name = group, link = false }).fg
+					if fg and not seen[fg] then
+						seen[fg] = true
+						vim.api.nvim_set_hl(0, "@markup.heading." .. level .. ".markdown", { fg = fg, bold = true })
+						level = level + 1
+						if level > 6 then
+							break
+						end
+					end
+				end
+			end
+			apply_theme_heading_colors()
+			vim.api.nvim_create_autocmd("ColorScheme", { callback = apply_theme_heading_colors })
+
 			-- Keep snacks' code indent guides off in markdown prose.
 			vim.b.snacks_indent = false
 			vim.api.nvim_create_autocmd("FileType", {
