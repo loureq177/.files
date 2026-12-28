@@ -528,10 +528,11 @@ return {
 					},
 				},
 			}
+			local intro = require("config.matrix_intro")
 			opts.dashboard = {
 				enabled = true,
 				preset = {
-					header = vim.fn.argc(-1) == 0 and table.concat(require("config.matrix_intro").logo, "\n") or "",
+					header = intro.shows_on_start() and table.concat(intro.logo, "\n") or "",
 				},
 				sections = {
 					{ section = "header" },
