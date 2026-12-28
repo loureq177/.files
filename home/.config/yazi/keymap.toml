@@ -19,16 +19,26 @@ run = "remove"
 desc = "Trash (never delete permanently)"
 
 [[mgr.prepend_keymap]]
+on = ["g", "n"]
+run = "cd ~/Notes"
+desc = "Go to Notes"
+
+[[mgr.prepend_keymap]]
 on = ["g", "p"]
 run = "cd ~/Projects"
 desc = "Go to Projects"
 
 [[mgr.prepend_keymap]]
+on = ["g", "s"]
+run = "cd ~/Documents/Studies"
+desc = "Go to Studies"
+
+[[mgr.prepend_keymap]]
+on = ["g", "G"]
+run = "cd ~/GoogleDrive"
+desc = "Go to GoogleDrive"
+
+[[mgr.prepend_keymap]]
 on = ["g", "f"]
 run = "cd ~/.files"
 desc = "Go to .files"
-
-[[mgr.prepend_keymap]]
-on = ["g", "s"]
-run = "cd ~/Studia"
-desc = "Go to Studia"
