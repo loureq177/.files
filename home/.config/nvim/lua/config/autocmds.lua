@@ -1,3 +1,8 @@
+-- Match markdown blockquotes (including nested quotes and quoted list items) so
+-- breakindentopt=list:-1 aligns wrapped lines under the text, leaving column 0 free
+-- for render-markdown's repeated quote bar.
+local MARKDOWN_QUOTE_LIST_PATTERN = [[\|^\s*\%(>\s*\)\+\%(\d\+\.\s\+\|[-*+]\s\+\)\?]]
+
 -- LazyVim sets linebreak globally and wrap on text/plaintex/typst/gitcommit/markdown;
 -- extend with tex/rst, add breakindent, and open normal prose buffers in zen mode.
 vim.api.nvim_create_autocmd("FileType", {
@@ -10,6 +15,9 @@ vim.api.nvim_create_autocmd("FileType", {
 		end
 		if ev.match == "markdown" then
 			vim.opt_local.breakindentopt = "list:-1"
+			if not vim.bo[ev.buf].formatlistpat:find(MARKDOWN_QUOTE_LIST_PATTERN, 1, true) then
+				vim.bo[ev.buf].formatlistpat = vim.bo[ev.buf].formatlistpat .. MARKDOWN_QUOTE_LIST_PATTERN
+			end
 		end
 
 		if vim.bo[ev.buf].buftype ~= "" or #vim.api.nvim_list_uis() == 0 then
