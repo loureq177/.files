@@ -76,10 +76,14 @@ local function rotate(chars, offset)
 	end
 end
 
+-- Bare `nvim` and `nvim <dir>` (snacks shows the dashboard next to the explorer) get the intro.
+function M.shows_on_start()
+	local argc = vim.fn.argc(-1)
+	return argc == 0 or (argc == 1 and vim.fn.isdirectory(vim.fn.argv(0, -1)) == 1)
+end
+
 function M.play()
-	local argc = vim.fn.argc()
-	local is_dir = argc == 1 and vim.fn.isdirectory(vim.fn.argv(0)) == 1
-	if (argc == 0 and vim.api.nvim_buf_get_name(0) ~= "") or (argc ~= 0 and not is_dir) then
+	if not M.shows_on_start() or (vim.fn.argc(-1) == 0 and vim.api.nvim_buf_get_name(0) ~= "") then
 		return
 	end
 
