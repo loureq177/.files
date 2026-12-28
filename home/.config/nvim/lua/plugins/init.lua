@@ -409,8 +409,7 @@ return {
 	},
 
 	-- Headings lose the full-width bar (the default backgrounds are borrowed from DiffText,
-	-- DiffAdd, ...) and the #s: the colour and the indent say the level. Each level gets its own
-	-- colour here, whatever the theme paints.
+	-- DiffAdd, ...) and the #s: colour says the level, whatever the theme paints.
 	-- Code blocks hug the code instead of the whole window.
 	{
 		"MeanderingProgrammer/render-markdown.nvim",
@@ -430,9 +429,12 @@ return {
 					"MarkdownHeading6",
 				},
 			},
-			-- Text under a heading is shifted right by its level, like org-indent. Headings stay at
-			-- their parent's level and only the body moves in.
-			indent = { enabled = true, skip_heading = true },
+			-- Neovim cannot repeat inline virtual text on soft-wrapped lines, so org-indent makes
+			-- wrapped continuation lines snap back to column 0.
+			indent = { enabled = false },
+			-- Paired with markdown's formatlistpat and breakindentopt=list:-1 so the quote bar
+			-- repeats cleanly down every wrapped blockquote/callout line.
+			quote = { repeat_linebreak = true },
 			code = {
 				border = "thin",
 				left_pad = 1,
@@ -447,15 +449,18 @@ return {
 				-- A group with no attributes: the heading gets no background at all.
 				vim.api.nvim_set_hl(0, "RenderMarkdownHeadingBg", {})
 				for level, color in ipairs(heading_colors) do
-					vim.api.nvim_set_hl(0, "MarkdownHeading" .. level, { fg = color, bold = true })
+					local hl = { fg = color, bold = true }
+					vim.api.nvim_set_hl(0, "MarkdownHeading" .. level, hl)
+					-- foregrounds only styles icons/signs; treesitter's @markup.heading.<n> styles
+					-- the heading text itself (e.g. GitHub Dark otherwise paints all levels blue).
+					vim.api.nvim_set_hl(0, "@markup.heading." .. level .. ".markdown", hl)
 				end
 			end
 			set_heading_highlights()
 			-- A colorscheme switch clears every group, so they are set again after it.
 			vim.api.nvim_create_autocmd("ColorScheme", { callback = set_heading_highlights })
 
-			-- render-markdown draws its own bar beside the indented text. snacks' guides next to it
-			-- show on some lines and not on others, which makes the bar look jagged.
+			-- Keep snacks' code indent guides off in markdown prose.
 			vim.b.snacks_indent = false
 			vim.api.nvim_create_autocmd("FileType", {
 				pattern = "markdown",
