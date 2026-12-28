@@ -21,10 +21,10 @@ return {
 				"<leader>gd",
 				function()
 					local gs = require("gitsigns")
-					vim.b.inline_diff = not vim.b.inline_diff
-					gs.toggle_deleted(vim.b.inline_diff)
-					gs.toggle_linehl(vim.b.inline_diff)
-					gs.toggle_word_diff(vim.b.inline_diff)
+					vim.g.inline_diff = not vim.g.inline_diff
+					gs.toggle_deleted(vim.g.inline_diff)
+					gs.toggle_linehl(vim.g.inline_diff)
+					gs.toggle_word_diff(vim.g.inline_diff)
 				end,
 				desc = "Toggle Inline Diff Overlay",
 			},
@@ -58,6 +58,7 @@ return {
 				},
 				groups = {
 					github_dark_default = {
+						CursorLine = { bg = "#161b22" },
 						NormalSB = { bg = "#010409" },
 						NormalFloat = { bg = "#010409" },
 						FloatBorder = { fg = "#30363d", bg = "#010409" },
