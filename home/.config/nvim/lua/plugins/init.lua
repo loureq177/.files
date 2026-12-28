@@ -408,27 +408,13 @@ return {
 		opts = {},
 	},
 
-	-- Headings lose the full-width bar (the default backgrounds are borrowed from DiffText,
-	-- DiffAdd, ...) and the #s: colour says the level, whatever the theme paints.
-	-- Code blocks hug the code instead of the whole window.
+	-- Keep native #/##/### headings in the active theme's colors (no full-width bars or
+	-- hardcoded palette) and hug code blocks to their content.
 	{
 		"MeanderingProgrammer/render-markdown.nvim",
 		ft = { "markdown", "norg", "rmd", "org" },
 		opts = {
-			heading = {
-				-- An empty icon in the place of the #s hides them and leaves the text flush left.
-				icons = { "" },
-				position = "inline",
-				backgrounds = { "RenderMarkdownHeadingBg" },
-				foregrounds = {
-					"MarkdownHeading1",
-					"MarkdownHeading2",
-					"MarkdownHeading3",
-					"MarkdownHeading4",
-					"MarkdownHeading5",
-					"MarkdownHeading6",
-				},
-			},
+			heading = { enabled = false },
 			-- Neovim cannot repeat inline virtual text on soft-wrapped lines, so org-indent makes
 			-- wrapped continuation lines snap back to column 0.
 			indent = { enabled = false },
@@ -443,23 +429,6 @@ return {
 		},
 		config = function(_, opts)
 			require("render-markdown").setup(opts)
-			-- Tokyo Night's red, orange, yellow, green, blue and purple, one per heading level.
-			local heading_colors = { "#ff757f", "#ff966c", "#ffc777", "#c3e88d", "#82aaff", "#c099ff" }
-			local function set_heading_highlights()
-				-- A group with no attributes: the heading gets no background at all.
-				vim.api.nvim_set_hl(0, "RenderMarkdownHeadingBg", {})
-				for level, color in ipairs(heading_colors) do
-					local hl = { fg = color, bold = true }
-					vim.api.nvim_set_hl(0, "MarkdownHeading" .. level, hl)
-					-- foregrounds only styles icons/signs; treesitter's @markup.heading.<n> styles
-					-- the heading text itself (e.g. GitHub Dark otherwise paints all levels blue).
-					vim.api.nvim_set_hl(0, "@markup.heading." .. level .. ".markdown", hl)
-				end
-			end
-			set_heading_highlights()
-			-- A colorscheme switch clears every group, so they are set again after it.
-			vim.api.nvim_create_autocmd("ColorScheme", { callback = set_heading_highlights })
-
 			-- Keep snacks' code indent guides off in markdown prose.
 			vim.b.snacks_indent = false
 			vim.api.nvim_create_autocmd("FileType", {
