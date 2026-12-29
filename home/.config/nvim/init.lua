@@ -12,7 +12,9 @@ if ui_file then
 	local variant = head:match('local%s+variant%s*=%s*"([^"]+)"')
 	if theme == "github" and variant ~= "light" then
 		local compiled = vim.fn.stdpath("cache") .. "/github-theme/github_dark_default_compiled"
-		if vim.uv.fs_stat(compiled) then
+		local compiled_stat = vim.uv.fs_stat(compiled)
+		local plugins_stat = vim.uv.fs_stat(vim.fn.stdpath("config") .. "/lua/plugins/init.lua")
+		if compiled_stat and (not plugins_stat or compiled_stat.mtime.sec >= plugins_stat.mtime.sec) then
 			if vim.fn.argc(-1) > 0 then
 				pcall(dofile, compiled)
 			else

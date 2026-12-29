@@ -84,3 +84,13 @@ load helpers
     [[ -n "$shader" ]] || fail "ghostty-effects no longer names its shader"
     [[ -f "$REPO/home/.config/ghostty/shaders/${shader##*/}" ]] || fail "missing ${shader##*/}"
 }
+
+@test "shared-env does not override bat/config with hardcoded BAT_THEME" {
+    ! grep -qE '^\s*export\s+BAT_THEME=' "$REPO/home/.config/zsh/shared-env.zsh"
+}
+
+@test "nvim github_dark_default overrides CursorLine and checks compiled cache freshness" {
+    grep -q 'CursorLine = { bg = "#161b22" }' "$REPO/home/.config/nvim/lua/plugins/init.lua"
+    grep -q 'compiled_stat.mtime.sec >= plugins_stat.mtime.sec' "$REPO/home/.config/nvim/init.lua"
+    grep -q 'vim\.g\.inline_diff' "$REPO/home/.config/nvim/lua/plugins/init.lua"
+}
