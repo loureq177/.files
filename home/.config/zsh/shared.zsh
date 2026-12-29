@@ -366,6 +366,11 @@ fi
 
 if command -v fzf &>/dev/null; then
     eval "$(fzf --zsh 2>/dev/null)"
+    # Bind Ctrl+G (Go to directory) alongside Ctrl+T (files) and Ctrl+R (history).
+    for _map in emacs viins vicmd; do
+        bindkey -M "$_map" '^G' fzf-cd-widget
+    done
+    unset _map
 fi
 
 if command -v zoxide &>/dev/null; then
