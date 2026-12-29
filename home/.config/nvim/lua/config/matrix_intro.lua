@@ -153,8 +153,20 @@ function M.play()
 	local hl_names = {}
 	for i = 1, 5 do
 		hl_names[i] = "MatrixAnimFg" .. i
-		vim.api.nvim_set_hl(0, hl_names[i], { fg = fg, bold = i > 3 })
 	end
+
+	-- Recompute from the live header color and re-set groups: a late `hi clear`
+	-- (the deferred compiled theme on bare `nvim`) would otherwise turn the overlay white.
+	local function apply_hl()
+		local live = vim.api.nvim_get_hl(0, { name = "SnacksDashboardHeader", link = false })
+		if live.fg then
+			fg = string.format("#%06x", live.fg)
+		end
+		for i = 1, 5 do
+			vim.api.nvim_set_hl(0, hl_names[i], { fg = fg, bold = i > 3 })
+		end
+	end
+	apply_hl()
 
 	local last_hl_idx = 1
 	vim.wo[win].winhighlight = "Normal:" .. hl_names[last_hl_idx]
@@ -177,6 +189,10 @@ function M.play()
 	end
 
 	autocmd_group = vim.api.nvim_create_augroup("MatrixIntroTeardown", { clear = true })
+	vim.api.nvim_create_autocmd("ColorScheme", {
+		group = autocmd_group,
+		callback = apply_hl,
+	})
 	vim.api.nvim_create_autocmd({ "BufDelete", "BufWipeout" }, {
 		group = autocmd_group,
 		buffer = dash_buf,
@@ -263,6 +279,7 @@ function M.play()
 			end
 			set_lines(lines)
 
+			apply_hl()
 			local hl_idx = math.min(5, math.floor(progress * 5) + 1)
 			if hl_idx ~= last_hl_idx then
 				vim.wo[win].winhighlight = "Normal:" .. hl_names[hl_idx]

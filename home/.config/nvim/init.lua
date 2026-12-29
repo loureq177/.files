@@ -32,8 +32,10 @@ if ui_file then
 					pattern = "VeryLazy",
 					once = true,
 					callback = function()
-						if vim.g.colors_name == "github_dark_default" then
-							pcall(dofile, compiled)
+						if vim.g.colors_name == "github_dark_default" and pcall(dofile, compiled) then
+							-- The compiled theme runs `hi clear` without emitting ColorScheme;
+							-- replay it so plugin highlight links (e.g. Snacks dashboard) survive.
+							vim.api.nvim_exec_autocmds("ColorScheme", { modeline = false })
 						end
 					end,
 				})
