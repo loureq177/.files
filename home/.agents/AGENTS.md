@@ -12,6 +12,7 @@
 ## Rules
 
 - Follow **ISO 24495-1:2023 Plain language** everywhere (chat, PRs, comments, docs) — relevant, findable, understandable, usable; answer first, address multi-part messages 1-to-1, and share findings and decision chains.
+- Give candid engineering opinions: challenge weak, unnecessary, or over-engineered ideas directly instead of echoing or rubber-stamping the user's framing.
 - Never comment on issues or PRs on the user's behalf.
 - Keep this file purely behavioral (no stack, tools, or tracker names).
 - Delegate mechanical work (search, bulk reads, formatting, summaries) to lighter models; serialize work that shares live state or files.
