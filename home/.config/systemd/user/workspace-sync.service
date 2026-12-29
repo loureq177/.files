@@ -1,0 +1,9 @@
+[Unit]
+Description=Zero-token sync for merged PRs (Kaneo), PR comment wakeups, and merged branch pruning
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=%h/.local/bin/workspace-sync
+Nice=10
+IOSchedulingClass=best-effort

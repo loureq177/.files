@@ -1,0 +1,253 @@
+#!/usr/bin/env python3
+"""Zero-token sync: merged PRs -> Kaneo done, PR comment wakeups, weekly branch prune."""
+
+from __future__ import annotations
+
+import argparse
+import fcntl
+import json
+import os
+import re
+import subprocess
+import sys
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+from pathlib import Path
+from typing import Any
+
+TICKET_LINE_RE = re.compile(r"(?im)^\s*Ticket:\s*([A-Z]+-\d+)\b")
+TICKET_ANY_RE = re.compile(r"\b((?:HAL|CHR|ARX)-\d+)\b", re.IGNORECASE)
+PRUNE_INTERVAL_SEC = 7 * 86400
+DEFAULT_REPOS: tuple[dict[str, str], ...] = (
+    {"slug": "loureq177/hal", "path": "~/Projects/hal"},
+    {"slug": "loureq177/.files", "path": "~/.files"},
+    {"slug": "loureq177/FreshArchLinux", "path": "~/Projects/FreshArchLinux"},
+    {"slug": "loureq177/arxiv-atlas", "path": "~/Projects/arxiv-atlas"},
+)
+
+
+def main(argv: list[str]) -> int:
+    p = argparse.ArgumentParser(description="Zero-token sync for Kaneo, PR comment wakeups, and merged branches.")
+    p.add_argument("--config", default=str(Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config")) / "workspace-sync/config.json"))
+    p.add_argument("--state-dir", default=str(Path(os.environ.get("XDG_STATE_HOME", Path.home() / ".local/state")) / "workspace-sync"))
+    p.add_argument("--prune", action="store_true", help="Force branch prune now")
+    p.add_argument("--dry-run", action="store_true", help="Report actions without mutating anything")
+    args = p.parse_args(argv)
+
+    cfg = _read_json(Path(args.config).expanduser(), {})
+    repos = cfg.get("repos") or list(DEFAULT_REPOS)
+    state_dir = Path(args.state_dir).expanduser()
+    state_dir.mkdir(parents=True, exist_ok=True)
+    errors: list[str] = []
+
+    with (state_dir / "lock").open("w", encoding="utf-8") as lock:
+        fcntl.flock(lock.fileno(), fcntl.LOCK_EX)
+        state = _read_json(state_dir / "state.json", {})
+        now_sec = int(time.time())
+        report: dict[str, Any] = {
+            "dryRun": args.dry_run,
+            "kaneoClosed": sync_kaneo(repos, cfg, state, args.dry_run, errors),
+            "prWakeups": poll_pr_comments(repos, cfg, state, args.dry_run, errors),
+            "pruned": [],
+            "errors": errors,
+        }
+        if args.prune or now_sec - int(state.get("lastPruneSec", 0)) >= PRUNE_INTERVAL_SEC:
+            report["pruned"] = prune_branches(repos, args.dry_run, errors)
+            if not args.dry_run:
+                state["lastPruneSec"] = now_sec
+        if not args.dry_run:
+            tmp = state_dir / f".state.json.tmp.{os.getpid()}"
+            tmp.write_text(json.dumps(state, indent=2) + "\n", encoding="utf-8")
+            os.replace(tmp, state_dir / "state.json")
+
+    print(json.dumps(report, indent=2))
+    return 1 if errors else 0
+
+
+def sync_kaneo(repos: list[dict[str, str]], cfg: dict[str, Any], state: dict[str, Any], dry_run: bool, errors: list[str]) -> list[str]:
+    url, key = _kaneo_auth(cfg)
+    if not url or not key:
+        return []
+    open_tasks = _kaneo_open_tasks(url, key, cfg.get("kaneoWorkspaceId"), errors)
+    if not open_tasks:
+        return []
+    synced = set(state.get("syncedMergedPrs") or [])
+    closed: list[str] = []
+    for repo in repos:
+        for pr in _gh_json(["pr", "list", "-R", repo["slug"], "--state", "merged", "--limit", "25", "--json", "number,title,body,headRefName"], errors) or []:
+            pr_key = f"{repo['slug']}#{pr['number']}"
+            if pr_key in synced:
+                continue
+            tickets = TICKET_LINE_RE.findall(pr.get("body") or "") or TICKET_ANY_RE.findall(f"{pr.get('title') or ''} {pr.get('headRefName') or ''}")
+            for t in dict.fromkeys(x.upper() for x in tickets):
+                task_id = open_tasks.get(t)
+                if not task_id:
+                    continue
+                if not dry_run:
+                    _http_json(f"{url}/task/status/{urllib.parse.quote(task_id, safe='')}", "PUT", {"x-api-key": key}, {"status": "done"})
+                closed.append(t)
+            synced.add(pr_key)
+    state["syncedMergedPrs"] = sorted(synced)[-500:]
+    return closed
+
+
+def poll_pr_comments(repos: list[dict[str, str]], cfg: dict[str, Any], state: dict[str, Any], dry_run: bool, errors: list[str]) -> list[str]:
+    webhook = str(cfg.get("t3WebhookUrl") or os.environ.get("WORKSPACE_SYNC_WEBHOOK_URL") or "").strip()
+    if not webhook:
+        return []
+    seen = set(state.get("seenComments") or [])
+    seeded = bool(state.get("commentsSeeded"))
+    woken: list[str] = []
+    for repo in repos:
+        slug = repo["slug"]
+        prs = _gh_json(["pr", "list", "-R", slug, "--state", "open", "--limit", "30", "--json", "number,url,comments,reviews"], errors) or []
+        open_urls = {int(pr["number"]): str(pr.get("url") or "") for pr in prs}
+        if not open_urls:
+            continue
+        events: list[dict[str, Any]] = []
+        for pr in prs:
+            num, pr_url = int(pr["number"]), open_urls[int(pr["number"])]
+            for kind, rows in (("issue_comment", pr.get("comments") or []), ("review", pr.get("reviews") or [])):
+                for r in rows:
+                    if body := str(r.get("body") or "").strip():
+                        events.append(_pr_event(slug, num, pr_url, f"{kind}:{r.get('id')}", (r.get("author") or {}).get("login"), r.get("url"), body))
+        for r in _gh_json(["api", f"repos/{slug}/pulls/comments?sort=updated&direction=desc&per_page=30"], errors) or []:
+            num_s = str(r.get("pull_request_url") or "").rstrip("/").rsplit("/", 1)[-1]
+            if (body := str(r.get("body") or "").strip()) and num_s.isdigit() and int(num_s) in open_urls:
+                num = int(num_s)
+                events.append(_pr_event(slug, num, open_urls[num], f"review_comment:{r.get('id')}", (r.get("user") or {}).get("login"), r.get("html_url"), body))
+        for ev in events:
+            cid = ev["commentId"]
+            if cid in seen:
+                continue
+            seen.add(cid)
+            if not seeded:
+                continue
+            if not dry_run:
+                try:
+                    _http_json(webhook, "POST", payload=ev)
+                except RuntimeError as exc:
+                    seen.discard(cid)
+                    errors.append(f"webhook failed for {cid}: {exc}")
+                    continue
+            woken.append(cid)
+    state["seenComments"] = sorted(seen)[-1000:]
+    state["commentsSeeded"] = True
+    return woken
+
+
+def prune_branches(repos: list[dict[str, str]], dry_run: bool, errors: list[str]) -> list[dict[str, Any]]:
+    out: list[dict[str, Any]] = []
+    for repo in repos:
+        path = Path(repo["path"]).expanduser()
+        if not (path / ".git").exists():
+            continue
+        if not dry_run:
+            _run(["git", "-C", str(path), "worktree", "prune"])
+            _run(["git", "-C", str(path), "fetch", "--prune", "--quiet", "origin"], env={"GIT_TERMINAL_PROMPT": "0"})
+        protected = {"main", "master", "thoughts"}
+        wt_out = _run(["git", "-C", str(path), "worktree", "list", "--porcelain"]).stdout.splitlines()
+        protected.update(line.removeprefix("branch refs/heads/").strip() for line in wt_out if line.startswith("branch refs/heads/"))
+        open_prs = _gh_json(["pr", "list", "-R", repo["slug"], "--state", "open", "--limit", "100", "--json", "headRefName"], errors) or []
+        merged_prs = _gh_json(["pr", "list", "-R", repo["slug"], "--state", "merged", "--limit", "200", "--json", "headRefName"], errors) or []
+        protected.update(p["headRefName"] for p in open_prs if p.get("headRefName"))
+        merged = {p["headRefName"] for p in merged_prs if p.get("headRefName")}
+        merged.update(b.lstrip("*+ ").strip() for b in _run(["git", "-C", str(path), "branch", "--merged", "origin/main"]).stdout.splitlines() if b.strip())
+        merged.update(line.lstrip("*+ ").split()[0] for line in _run(["git", "-C", str(path), "branch", "-vv"]).stdout.splitlines() if ": gone]" in line)
+        deleted = [
+            br for raw in _run(["git", "-C", str(path), "branch"]).stdout.splitlines()
+            if (br := raw.lstrip("*+ ").strip()) and br not in protected and not br.startswith("backup") and br in merged
+            and (dry_run or _run(["git", "-C", str(path), "branch", "-D", br]).returncode == 0)
+        ]
+        if deleted:
+            out.append({"repo": repo["slug"], "deleted": deleted})
+    return out
+
+
+def _pr_event(slug: str, num: int, pr_url: str, key: str, author: Any, url: Any, body: str) -> dict[str, Any]:
+    return {
+        "repo": slug,
+        "prNumber": num,
+        "prUrl": pr_url,
+        "commentId": f"{slug}#{num}:{key}",
+        "author": str(author or ""),
+        "commentUrl": str(url or pr_url),
+        "commentBody": body[:4000],
+    }
+
+
+def _kaneo_auth(cfg: dict[str, Any]) -> tuple[str, str]:
+    url = str(os.environ.get("KANEO_API_URL") or cfg.get("kaneoApiUrl") or "").strip()
+    key = str(os.environ.get("KANEO_API_KEY") or "").strip()
+    if not (url and key):
+        t3 = _read_json(Path.home() / ".t3/userdata/settings.json", {})
+        env = {e.get("name"): e.get("value") for e in ((((t3.get("mcpServers") or {}).get("kaneo") or {}).get("transport") or {}).get("env") or []) if isinstance(e, dict)}
+        url, key = url or str(env.get("KANEO_API_URL") or "").strip(), key or str(env.get("KANEO_API_KEY") or "").strip()
+    return url.rstrip("/"), key
+
+
+def _kaneo_open_tasks(url: str, key: str, ws_id: str | None, errors: list[str]) -> dict[str, str]:
+    try:
+        hdr = {"x-api-key": key}
+        if not ws_id:
+            orgs = _http_json(f"{url}/auth/organization/list", headers=hdr)
+            ws_id = str(orgs[0].get("id") or "") if isinstance(orgs, list) and orgs else ""
+        if not ws_id:
+            return {}
+        tasks: dict[str, str] = {}
+        for proj in _http_json(f"{url}/project?workspaceId={urllib.parse.quote(ws_id, safe='')}", headers=hdr) or []:
+            slug, pid = str(proj.get("slug") or "").upper(), str(proj.get("id") or "")
+            board = _http_json(f"{url}/task/tasks/{urllib.parse.quote(pid, safe='')}", headers=hdr) if slug and pid else {}
+            for col in ((board or {}).get("data") or {}).get("columns") or []:
+                if not col.get("isFinal") and col.get("slug") != "done":
+                    for t in col.get("tasks") or []:
+                        tasks[f"{slug}-{t.get('number')}"] = str(t["id"])
+        return tasks
+    except RuntimeError as exc:
+        errors.append(f"kaneo api failed: {exc}")
+        return {}
+
+
+def _gh_json(args: list[str], errors: list[str]) -> Any:
+    res = _run(["gh", *args])
+    if res.returncode != 0:
+        errors.append(f"gh {' '.join(args[:4])} failed: {res.stderr.strip()}")
+        return None
+    try:
+        return json.loads(res.stdout)
+    except ValueError as exc:
+        errors.append(f"gh {' '.join(args[:4])} invalid JSON: {exc}")
+        return None
+
+
+def _http_json(url: str, method: str = "GET", headers: dict[str, str] | None = None, payload: Any = None) -> Any:
+    hdrs = {"Accept": "application/json", **(headers or {})}
+    body = json.dumps(payload).encode("utf-8") if payload is not None else None
+    if body is not None:
+        hdrs["Content-Type"] = "application/json"
+    try:
+        with urllib.request.urlopen(urllib.request.Request(url, data=body, headers=hdrs, method=method), timeout=20) as r:
+            raw = r.read().decode("utf-8", "replace")
+            return json.loads(raw) if raw.strip() else {}
+    except (urllib.error.URLError, TimeoutError, ValueError) as exc:
+        raise RuntimeError(str(exc)) from exc
+
+
+def _run(cmd: list[str], *, cwd: Path | None = None, env: dict[str, str] | None = None, timeout_sec: int = 20) -> subprocess.CompletedProcess[str]:
+    try:
+        return subprocess.run(cmd, cwd=cwd, env={**os.environ, **env} if env else None, capture_output=True, text=True, timeout=timeout_sec, check=False)
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        return subprocess.CompletedProcess(cmd, 127, "", str(exc))
+
+
+def _read_json(path: Path, default: Any) -> Any:
+    try:
+        return json.loads(path.read_text(encoding="utf-8")) if path.is_file() else default
+    except (OSError, ValueError):
+        return default
+
+
+if __name__ == "__main__":
+    raise SystemExit(main(sys.argv[1:]))
