@@ -51,6 +51,10 @@ EOF
             print -r -- "visual_y=$(bindkey -M visual y)"
             print -r -- "visual_k=$(bindkey -M visual k)"
             print -r -- "visual_j=$(bindkey -M visual j)"
+            if command -v fzf &>/dev/null; then
+                print -r -- "viins_ctrl_g=$(bindkey -M viins '^G')"
+                print -r -- "vicmd_ctrl_g=$(bindkey -M vicmd '^G')"
+            fi
         '
     assert_status 0
     [[ "$output" == *"highlight=region:standout"* ]] || fail "expected region:standout" "$output"
@@ -64,6 +68,10 @@ EOF
     [[ "$output" == *'visual_y="y" zvm_vi_yank'* ]] || fail "visual y not bound to zvm_vi_yank" "$output"
     [[ "$output" == *'visual_k="k" up-line'* ]] || fail "visual k not bound to up-line" "$output"
     [[ "$output" == *'visual_j="j" down-line'* ]] || fail "visual j not bound to down-line" "$output"
+    if command -v fzf &>/dev/null; then
+        [[ "$output" == *'viins_ctrl_g="^G" fzf-cd-widget'* ]] || fail "viins ^G not bound to fzf-cd-widget" "$output"
+        [[ "$output" == *'vicmd_ctrl_g="^G" fzf-cd-widget'* ]] || fail "vicmd ^G not bound to fzf-cd-widget" "$output"
+    fi
 }
 
 @test "zsh-vi-mode line visual (V) highlights with standout and yanks selected lines to clipboard" {
