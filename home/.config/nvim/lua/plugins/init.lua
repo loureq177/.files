@@ -521,14 +521,15 @@ return {
 			}
 			opts.terminal = { win = { wo = { winbar = "" } } }
 			opts.explorer = { replace_netrw = true }
-			opts.picker = {
+			opts.picker = vim.tbl_deep_extend("force", opts.picker or {}, {
 				ignored = false,
 				sources = {
 					explorer = {
+						auto_close = true,
 						layout = { layout = { width = 30 } },
 					},
 				},
-			}
+			})
 			local intro = require("config.matrix_intro")
 			opts.dashboard = {
 				enabled = true,
