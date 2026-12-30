@@ -1,3 +1,4 @@
+local has_dir_count, dir_count = pcall(require, "dir-count")
 local format_size
 local format_mtime
 
@@ -63,8 +64,8 @@ format_size = function(file)
 	end
 	local folder = cx.active:history(file.url)
 	local count, capped = folder and #folder.files, false
-	if not count then
-		count, capped = require("dir-count"):count(file.url, cx.active.pref.show_hidden)
+	if not count and has_dir_count then
+		count, capped = dir_count:count(file.url, cx.active.pref.show_hidden)
 	end
 	if not count then
 		return ""
