@@ -306,6 +306,7 @@ local -i zcomp_regenerated=0
   done
 }
 [[ " ${fpath[*]} " == *" $ZCOMP_GEN_DIR "* ]] || fpath=("$ZCOMP_GEN_DIR" $fpath)
+[[ -d "$HOME/.zfunc" && "$HOME/.zfunc" -nt "$ZCOMP_DUMP" ]] && zcomp_regenerated=1
 
 autoload -Uz compinit
 local -a zcompdump_stale
