@@ -98,7 +98,11 @@ PY
     [[ "$output" == *'vicmd_j="j" down-line-or-beginning-search'* ]] || fail "vicmd j broken" "$output"
     [[ "$output" == *'vicmd_ctrl_z="^Z" __fancy_ctrl_z'* ]] || fail "vicmd ^Z broken" "$output"
     [[ "$output" == *'viins_ctrl_u="^U" backward-kill-line'* ]] || fail "viins ^U broken" "$output"
-    [[ "$output" == *'viins_tab="^I" __tab_complete_dispatch'* ]] || fail "viins Tab broken" "$output"
+    if [[ -r "$TEST_XDG_DATA/zinit/plugins/Aloxaf---fzf-tab/fzf-tab.zsh" ]]; then
+        [[ "$output" == *'viins_tab="^I" fzf-tab-complete'* ]] || fail "viins Tab not handed off to fzf-tab-complete" "$output"
+    else
+        [[ "$output" == *'viins_tab="^I" expand-or-complete'* ]] || fail "viins Tab not restored to expand-or-complete" "$output"
+    fi
     [[ "$output" == *'visual_y="y" zvm_vi_yank'* ]] || fail "visual y not bound to zvm_vi_yank" "$output"
     [[ "$output" == *'visual_k="k" up-line'* ]] || fail "visual k not bound to up-line" "$output"
     [[ "$output" == *'visual_j="j" down-line'* ]] || fail "visual j not bound to down-line" "$output"
@@ -191,6 +195,61 @@ finally:
     except Exception:
         proc.kill()
     os.close(master)
+PY
+    assert_status 0
+}
+
+@test "Tab completion after multiple prompts never recurses or double-wraps autosuggest widgets" {
+    setup_zvm_env
+    local probe="$BATS_TEST_TMPDIR/tab_probe.txt"
+    run python3 - "$TEST_ZDOTDIR" "$TEST_XDG_DATA" "$TEST_STATE" "$TEST_CACHE" "$probe" <<'PY'
+import fcntl, os, pty, select, struct, subprocess, sys, termios, time
+
+zdotdir, xdg_data, state_dir, cache_dir, probe_out = sys.argv[1:6]
+master, slave = pty.openpty()
+fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", 24, 100, 0, 0))
+env = {**os.environ, "ZDOTDIR": zdotdir, "XDG_DATA_HOME": xdg_data, "XDG_CACHE_HOME": cache_dir,
+       "ZSH_STATE_DIR": state_dir, "TERM": "xterm-ghostty", "TERM_PROGRAM": "ghostty"}
+proc = subprocess.Popen(["zsh", "-i"], stdin=slave, stdout=slave, stderr=slave, env=env, preexec_fn=os.setsid, close_fds=True)
+os.close(slave)
+
+def drain(wait):
+    buf = bytearray()
+    end = time.monotonic() + wait
+    while time.monotonic() < end:
+        if not select.select([master], [], [], max(0.02, end - time.monotonic()))[0]: break
+        try:
+            chunk = os.read(master, 65536)
+            if not chunk: break
+            buf.extend(chunk)
+        except OSError: break
+    return buf.decode("utf-8", "replace")
+
+try:
+    drain(1.0)
+    for _ in range(3):
+        os.write(master, b"true\r")
+        drain(0.25)
+    os.write(master, b"z pra\t")
+    tab_out = drain(0.8)
+    assert "FUNCNEST" not in tab_out and "maximum nested" not in tab_out, f"Tab recursion detected: {tab_out!r}"
+    # Cancel any completion menu and inspect widget table.
+    os.write(master, b"\x03\x03")
+    drain(0.25)
+    os.write(master, f'zle -lL >| "{probe_out}"\r'.encode())
+    end = time.monotonic() + 3.0
+    while time.monotonic() < end and not os.path.exists(probe_out):
+        drain(0.1)
+finally:
+    proc.terminate()
+    try: proc.wait(timeout=2)
+    except Exception: proc.kill()
+    os.close(master)
+
+assert os.path.exists(probe_out), "widget probe did not complete"
+widgets = open(probe_out, encoding="utf-8").read()
+assert ".fzf-tab-orig-__tab_complete_dispatch" not in widgets, "fzf-tab captured __tab_complete_dispatch"
+assert "autosuggest-orig-2-" not in widgets, "autosuggestions double-wrapped widgets across precmd"
 PY
     assert_status 0
 }
