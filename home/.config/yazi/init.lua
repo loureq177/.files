@@ -62,11 +62,14 @@ format_size = function(file)
 		return (ya.readable_size(size):gsub("([0-9])([A-Za-z])", "%1 %2"))
 	end
 	local folder = cx.active:history(file.url)
-	if not folder then
+	local count, capped = folder and #folder.files, false
+	if not count then
+		count, capped = require("dir-count"):count(file.url, cx.active.pref.show_hidden)
+	end
+	if not count then
 		return ""
 	end
-	local count = #folder.files
-	return count == 1 and "1 item" or string.format("%d items", count)
+	return capped and (count .. "+ items") or (count == 1 and "1 item" or count .. " items")
 end
 
 format_mtime = function(raw_mtime)

@@ -25,3 +25,8 @@ prepend_rules = [
 	{ mime = "application/{json,ndjson,javascript,typescript,toml,yaml,x-yaml,xml,x-shellscript,x-sh,x-python,x-subrip}", use = [ "edit", "reveal" ] },
 	{ mime = "inode/{empty,x-empty}", use = [ "edit", "reveal" ] },
 ]
+
+[plugin]
+prepend_fetchers = [
+	{ url = "local://*/", run = "dir-count", group = "dir-count" },
+]
