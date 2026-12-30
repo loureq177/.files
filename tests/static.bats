@@ -78,3 +78,60 @@ check_each() {
     run ghostty +validate-config --config-file="$HOME/.config/ghostty/config"
     assert_status 0
 }
+
+@test "yazi config renders cleanly with and without dir-count plugin" {
+    need yazi python3
+    run python3 - "$REPO/home/.config/yazi" "$BATS_TEST_TMPDIR" <<'EOF'
+import fcntl, os, pty, re, select, shutil, struct, subprocess, sys, termios, time
+
+src_cfg, tmp = sys.argv[1], sys.argv[2]
+root = os.path.join(tmp, "root")
+os.makedirs(os.path.join(root, "alpha"))
+os.makedirs(os.path.join(root, "beta"))
+for i in range(3):
+    open(os.path.join(root, "beta", f"f{i}"), "w").close()
+
+def boot(with_plugin):
+    cfg = os.path.join(tmp, f"cfg-{with_plugin}")
+    state = os.path.join(tmp, f"state-{with_plugin}")
+    shutil.copytree(src_cfg, cfg)
+    if not with_plugin:
+        shutil.rmtree(os.path.join(cfg, "plugins", "dir-count.yazi"))
+    os.makedirs(state, exist_ok=True)
+    env = os.environ.copy()
+    env.update(YAZI_CONFIG_HOME=cfg, XDG_STATE_HOME=state, YAZI_LOG="debug", TERM="xterm-256color")
+    master, slave = pty.openpty()
+    fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", 40, 120, 0, 0))
+    proc = subprocess.Popen(["yazi", root], stdin=slave, stdout=slave, stderr=slave, env=env)
+    os.close(slave)
+    time.sleep(0.25)
+    os.write(master, b"\x1b[?62;c")
+    out, deadline = b"", time.time() + 1.5
+    while time.time() < deadline:
+        if select.select([master], [], [], 0.1)[0]:
+            try:
+                out += os.read(master, 65536)
+            except OSError:
+                break
+    os.write(master, b"q")
+    time.sleep(0.2)
+    proc.terminate()
+    try:
+        proc.wait(timeout=2)
+    except subprocess.TimeoutExpired:
+        proc.kill()
+    os.close(master)
+    clean = re.sub(rb"\x1b\[[0-9;?]*[A-Za-z]|\x1b\][^\x07\x1b]*(\x07|\x1b\\)", b" ", out).decode("utf-8", "replace")
+    log_path = os.path.join(state, "yazi", "yazi.log")
+    log = open(log_path, encoding="utf-8").read() if os.path.exists(log_path) else ""
+    errors = [line for line in log.splitlines() if "ERROR" in line or "runtime error" in line]
+    assert not errors, f"yazi logged errors (with_plugin={with_plugin}): {errors}"
+    assert "beta" in clean, f"yazi did not render directory list (with_plugin={with_plugin}): {clean[:300]}"
+    if with_plugin:
+        assert "3 items" in clean, f"expected eager dir count '3 items': {clean[:500]}"
+
+boot(True)
+boot(False)
+EOF
+    assert_status 0
+}
