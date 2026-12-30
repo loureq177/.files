@@ -436,7 +436,13 @@ if (( ${ZSH_VI_MODE:-1} )); then
     bindkey -M vicmd '^Z' __fancy_ctrl_z
 fi
 bindkey '^Z' __fancy_ctrl_z
-bindkey '^I' __tab_complete_dispatch
+if (( ${+widgets[fzf-tab-complete]} )); then
+    bindkey '^I' fzf-tab-complete
+elif (( ! ${__zsh_deferred_done:-0} )); then
+    bindkey '^I' __tab_complete_dispatch
+else
+    bindkey '^I' expand-or-complete
+fi
 }
 
 function __fancy_ctrl_z() {
@@ -459,10 +465,10 @@ function __tab_complete_dispatch() {
     fi
 }
 zle -N __tab_complete_dispatch
+typeset -gi __zsh_deferred_done=0
 __zsh_bind_keys
 
 # Defer non-first-frame interactive plugins until right after the first prompt renders.
-typeset -gi __zsh_deferred_done=0
 __zsh_defer_load() {
     if (( $# )); then
         zle -F "$1"
@@ -471,6 +477,9 @@ __zsh_defer_load() {
     (( __zsh_deferred_done )) && return
     __zsh_deferred_done=1
 
+    # Restore builtin Tab binding before fzf-tab captures _ftb_orig_widget, or fzf-tab would
+    # save __tab_complete_dispatch and recurse infinitely on every Tab completion.
+    bindkey '^I' expand-or-complete
     __zsh_init_completions
     __zsh_load_plugin Aloxaf/fzf-tab fzf-tab.zsh
 
@@ -491,8 +500,10 @@ __zsh_defer_load() {
 
     __zsh_bind_keys
     __zsh_load_plugin zsh-users/zsh-autosuggestions zsh-autosuggestions.zsh
-    (( $+functions[_zsh_autosuggest_start] )) && _zsh_autosuggest_start
     __zsh_load_plugin zdharma-continuum/fast-syntax-highlighting fast-syntax-highlighting.plugin.zsh
+    # Start autosuggestions after fast-syntax-highlighting wraps widgets so subsequent precmd
+    # runs see _zsh_autosuggest_bound_1_* and never re-wrap widgets into nested chains.
+    (( $+functions[_zsh_autosuggest_start] )) && _zsh_autosuggest_start
 
     (( ${ZSH_VI_MODE:-1} && $+functions[zvm_zle-line-init] )) && zvm_zle-line-init
     zle && zle -R
