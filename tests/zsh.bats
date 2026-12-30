@@ -12,12 +12,14 @@ setup_zvm_env() {
     export TEST_XDG_DATA="$xdg_data"
     export TEST_ZDOTDIR="$BATS_TEST_TMPDIR/zdotdir"
     export TEST_STATE="$BATS_TEST_TMPDIR/state"
+    export TEST_CACHE="$BATS_TEST_TMPDIR/cache"
     export TEST_BIN="$BATS_TEST_TMPDIR/bin"
     export TEST_CLIP="$BATS_TEST_TMPDIR/clipboard"
-    mkdir -p "$TEST_ZDOTDIR" "$TEST_STATE" "$TEST_BIN"
+    mkdir -p "$TEST_ZDOTDIR" "$TEST_STATE" "$TEST_CACHE" "$TEST_BIN"
 
     cat >"$TEST_ZDOTDIR/.zshrc" <<EOF
 export XDG_DATA_HOME="$TEST_XDG_DATA"
+export XDG_CACHE_HOME="$TEST_CACHE"
 export ZSH_STATE_DIR="$TEST_STATE"
 source "$REPO/home/.config/zsh/shared.zsh"
 EOF
@@ -36,42 +38,89 @@ EOF
     chmod +x "$TEST_BIN/wl-copy" "$TEST_BIN/wl-paste" "$TEST_BIN/pbcopy" "$TEST_BIN/pbpaste"
 }
 
-@test "zsh-vi-mode configures standout highlight, system clipboard, and eager visual keymaps" {
+@test "interactive zsh configures standout highlight, clipboard, keymaps, and deferred plugins" {
     setup_zvm_env
-    run env ZDOTDIR="$TEST_ZDOTDIR" XDG_DATA_HOME="$TEST_XDG_DATA" ZSH_STATE_DIR="$TEST_STATE" \
-        TERM=xterm-ghostty zsh -i -c '
-            print -r -- "highlight=${zle_highlight[*]}"
-            print -r -- "clip=$ZVM_SYSTEM_CLIPBOARD_ENABLED"
-            print -r -- "init_mode=$ZVM_LINE_INIT_MODE"
-            print -r -- "lazy=$ZVM_LAZY_KEYBINDINGS"
-            print -r -- "vicmd_v=$(bindkey -M vicmd v)"
-            print -r -- "vicmd_V=$(bindkey -M vicmd V)"
-            print -r -- "vicmd_k=$(bindkey -M vicmd k)"
-            print -r -- "vicmd_j=$(bindkey -M vicmd j)"
-            print -r -- "visual_y=$(bindkey -M visual y)"
-            print -r -- "visual_k=$(bindkey -M visual k)"
-            print -r -- "visual_j=$(bindkey -M visual j)"
-            if command -v fzf &>/dev/null; then
-                print -r -- "viins_ctrl_g=$(bindkey -M viins '^G')"
-                print -r -- "vicmd_ctrl_g=$(bindkey -M vicmd '^G')"
-            fi
-        '
+    local probe="$BATS_TEST_TMPDIR/probe.txt"
+    run python3 - "$TEST_ZDOTDIR" "$TEST_XDG_DATA" "$TEST_STATE" "$TEST_CACHE" "$probe" <<'PY'
+import fcntl, os, pty, select, struct, subprocess, sys, termios, time
+
+zdotdir, xdg_data, state_dir, cache_dir, probe_out = sys.argv[1:6]
+master, slave = pty.openpty()
+fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", 24, 100, 0, 0))
+env = {**os.environ, "ZDOTDIR": zdotdir, "XDG_DATA_HOME": xdg_data, "XDG_CACHE_HOME": cache_dir,
+       "ZSH_STATE_DIR": state_dir, "TERM": "xterm-ghostty", "TERM_PROGRAM": "ghostty"}
+proc = subprocess.Popen(["zsh", "-i"], stdin=slave, stdout=slave, stderr=slave, env=env, preexec_fn=os.setsid, close_fds=True)
+os.close(slave)
+
+def drain(wait):
+    end = time.monotonic() + wait
+    while time.monotonic() < end:
+        if not select.select([master], [], [], max(0.02, end - time.monotonic()))[0]: break
+        try:
+            if not os.read(master, 65536): break
+        except OSError: break
+
+cmd = (
+    'print -rl -- '
+    '"highlight=${zle_highlight[*]}" "clip=$ZVM_SYSTEM_CLIPBOARD_ENABLED" "init_mode=$ZVM_LINE_INIT_MODE" '
+    '"vicmd_v=$(bindkey -M vicmd v)" "vicmd_V=$(bindkey -M vicmd V)" '
+    '"vicmd_k=$(bindkey -M vicmd k)" "vicmd_j=$(bindkey -M vicmd j)" "vicmd_ctrl_z=$(bindkey -M vicmd ^Z)" '
+    '"viins_ctrl_u=$(bindkey -M viins ^U)" "viins_tab=$(bindkey -M viins ^I)" '
+    '"visual_y=$(bindkey -M visual y)" "visual_k=$(bindkey -M visual k)" "visual_j=$(bindkey -M visual j)" '
+    '"visual_v=$(bindkey -M visual v)" "fzf_tab=${+functions[fzf-tab-complete]}" '
+    '"viins_ctrl_g=$(bindkey -M viins ^G)" "vicmd_ctrl_g=$(bindkey -M vicmd ^G)" '
+    '"viins_ctrl_r=$(bindkey -M viins ^R)" "viins_ctrl_t=$(bindkey -M viins ^T)" '
+    "\"viins_alt_c=$(bindkey -M viins '^[c')\" "
+    f'>| "{probe_out}"\r'
+)
+try:
+    drain(1.0)
+    os.write(master, cmd.encode())
+    end = time.monotonic() + 3.0
+    while time.monotonic() < end and not os.path.exists(probe_out):
+        drain(0.1)
+finally:
+    proc.terminate()
+    try: proc.wait(timeout=2)
+    except Exception: proc.kill()
+    os.close(master)
+
+assert os.path.exists(probe_out), "probe command did not complete"
+print(open(probe_out, encoding="utf-8").read())
+PY
     assert_status 0
     [[ "$output" == *"highlight=region:standout"* ]] || fail "expected region:standout" "$output"
     [[ "$output" == *"clip=true"* ]] || fail "expected ZVM_SYSTEM_CLIPBOARD_ENABLED=true" "$output"
     [[ "$output" == *"init_mode=i"* ]] || fail "expected ZVM_LINE_INIT_MODE=i" "$output"
-    [[ "$output" == *"lazy=false"* ]] || fail "expected ZVM_LAZY_KEYBINDINGS=false" "$output"
     [[ "$output" == *'vicmd_v="v" zvm_enter_visual_mode'* ]] || fail "vicmd v not bound to zvm" "$output"
     [[ "$output" == *'vicmd_V="V" zvm_enter_visual_mode'* ]] || fail "vicmd V not bound to zvm" "$output"
     [[ "$output" == *'vicmd_k="k" up-line-or-beginning-search'* ]] || fail "vicmd k broken" "$output"
     [[ "$output" == *'vicmd_j="j" down-line-or-beginning-search'* ]] || fail "vicmd j broken" "$output"
+    [[ "$output" == *'vicmd_ctrl_z="^Z" __fancy_ctrl_z'* ]] || fail "vicmd ^Z broken" "$output"
+    [[ "$output" == *'viins_ctrl_u="^U" backward-kill-line'* ]] || fail "viins ^U broken" "$output"
+    [[ "$output" == *'viins_tab="^I" __tab_complete_dispatch'* ]] || fail "viins Tab broken" "$output"
     [[ "$output" == *'visual_y="y" zvm_vi_yank'* ]] || fail "visual y not bound to zvm_vi_yank" "$output"
     [[ "$output" == *'visual_k="k" up-line'* ]] || fail "visual k not bound to up-line" "$output"
     [[ "$output" == *'visual_j="j" down-line'* ]] || fail "visual j not bound to down-line" "$output"
+    [[ "$output" == *'visual_v="v" zvm_vi_edit_command_line'* ]] || fail "visual v not bound to zvm_vi_edit_command_line" "$output"
+    [[ ! -r "$TEST_XDG_DATA/zinit/plugins/Aloxaf---fzf-tab/fzf-tab.zsh" || "$output" == *"fzf_tab=1"* ]] || fail "fzf-tab not loaded" "$output"
     if command -v fzf &>/dev/null; then
         [[ "$output" == *'viins_ctrl_g="^G" fzf-cd-widget'* ]] || fail "viins ^G not bound to fzf-cd-widget" "$output"
         [[ "$output" == *'vicmd_ctrl_g="^G" fzf-cd-widget'* ]] || fail "vicmd ^G not bound to fzf-cd-widget" "$output"
+        [[ "$output" == *'viins_ctrl_r="^R" fzf-history-widget'* ]] || fail "viins ^R not bound to fzf-history-widget" "$output"
+        [[ "$output" == *'viins_ctrl_t="^T" fzf-file-widget'* ]] || fail "viins ^T not bound to fzf-file-widget" "$output"
+        [[ "$output" == *'viins_alt_c="^[c" fzf-cd-widget'* ]] || fail "viins Alt+C not bound to fzf-cd-widget" "$output"
     fi
+}
+
+@test "zsh starts cleanly with zero stderr under normal and TERM=dumb shells" {
+    setup_zvm_env
+    local term err
+    for term in xterm-ghostty dumb; do
+        err="$(env ZDOTDIR="$TEST_ZDOTDIR" XDG_DATA_HOME="$TEST_XDG_DATA" XDG_CACHE_HOME="$TEST_CACHE" \
+            ZSH_STATE_DIR="$TEST_STATE" TERM="$term" zsh -i -c exit 2>&1 >/dev/null)"
+        [[ -z "$err" ]] || fail "unexpected stderr under TERM=$term" "$err"
+    done
 }
 
 @test "zsh-vi-mode line visual (V) highlights with standout and yanks selected lines to clipboard" {

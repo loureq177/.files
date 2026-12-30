@@ -214,26 +214,77 @@ else
 fi
 alias -s {zip,rar,7z,tar,gz,xz,bz2,iso}=yazi
 
-ZINIT_HOME="${XDG_DATA_HOME}/zinit/zinit.git"
-if [[ ! -d "$ZINIT_HOME" ]]; then
-  mkdir -p "$(dirname "$ZINIT_HOME")"
-  git clone --depth 1 https://github.com/zdharma-continuum/zinit.git "$ZINIT_HOME"
-fi
-source "${ZINIT_HOME}/zinit.zsh"
+ZSH_CACHE_DIR="${XDG_CACHE_HOME:-$HOME/.cache}/zsh"
+ZINIT_HOME="${XDG_DATA_HOME:-$HOME/.local/share}/zinit/zinit.git"
+ZINIT_PLUGINS="${XDG_DATA_HOME:-$HOME/.local/share}/zinit/plugins"
 
-zinit light zsh-users/zsh-completions
+# Cache command-generated init scripts under $ZSH_CACHE_DIR and zcompile them;
+# regenerate atomically whenever the binary (or an optional config file) is newer.
+__zsh_source_cached() {
+  local cache="${ZSH_CACHE_DIR}/$1.zsh" bin="${commands[$2]}" dep="$3"
+  [[ -n "$bin" ]] || return 1
+  bin="${bin:A}"
+  shift 3
+  if [[ ! -s "$cache" || "$bin" -nt "$cache" || ( -n "$dep" && -e "$dep" && "$dep" -nt "$cache" ) ]]; then
+    [[ -d "$ZSH_CACHE_DIR" ]] || mkdir -p "$ZSH_CACHE_DIR"
+    local out tmp="${cache}.tmp.$$"
+    out="$("$@" 2>/dev/null)" && [[ -n "$out" ]] || return 1
+    print -r -- "$out" >| "$tmp" && mv -f "$tmp" "$cache" || { rm -f "$tmp"; return 1; }
+    zcompile "$cache" 2>/dev/null
+  fi
+  source "$cache"
+}
+
+__zsh_gen_starship() {
+  local out cont
+  out="$(starship init zsh --print-full-init)" || return 1
+  cont="$(starship prompt --continuation)"
+  print -r -- "${out/PROMPT2=\"\$(* prompt --continuation)\"/PROMPT2=${(qq)cont}}"
+}
+
+# Load zinit only to install a missing plugin or when invoked explicitly (e.g. `zinit update`).
+zinit() {
+  unfunction zinit
+  if [[ ! -d "$ZINIT_HOME" ]]; then
+    mkdir -p "${ZINIT_HOME:h}"
+    git clone --depth 1 https://github.com/zdharma-continuum/zinit.git "$ZINIT_HOME"
+  fi
+  source "${ZINIT_HOME}/zinit.zsh"
+  zinit "$@"
+}
+
+__zsh_load_plugin() {
+  local file="${ZINIT_PLUGINS}/${1//\//---}/$2"
+  if [[ -r "$file" ]]; then
+    [[ ! -s "${file}.zwc" || "$file" -nt "${file}.zwc" ]] && zcompile "$file" 2>/dev/null
+    source "$file"
+  else
+    zinit light "$1"
+  fi
+}
 
 # Completion scripts the tools generate themselves. They live in ZCOMP_GEN_DIR and
 # are rebuilt whenever the tool's binary is newer than its file, so updating
 # kubectl or Docker refreshes them with no manual step; an up-to-date shell pays
 # one stat per tool. To cover another tool, add a line to the table.
-ZCOMP_GEN_DIR="${XDG_DATA_HOME}/zsh/completions"
+ZCOMP_GEN_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/zsh/completions"
 typeset -A zcomp_generators=(
   kubectl 'completion zsh'
   docker  'completion zsh'
   helm    'completion zsh'
 )
-typeset -i zcomp_regenerated=0
+
+# Later entries end up first: generated files beat Homebrew's, which beat the rest.
+() {
+  local dir
+  for dir in "${ZINIT_PLUGINS}/zsh-users---zsh-completions/src" "$HOME/.zfunc" /opt/homebrew/share/zsh/site-functions /home/linuxbrew/.linuxbrew/share/zsh/site-functions "$ZCOMP_GEN_DIR"; do
+    [[ -d "$dir" ]] && fpath=("$dir" $fpath)
+  done
+}
+
+__zsh_init_completions() {
+[[ -d "${ZINIT_PLUGINS}/zsh-users---zsh-completions/src" ]] || zinit light zsh-users/zsh-completions
+local -i zcomp_regenerated=0
 () {
   local tool args bin gen cand out
   [[ -d "$ZCOMP_GEN_DIR" ]] || mkdir -p "$ZCOMP_GEN_DIR"
@@ -248,20 +299,13 @@ typeset -i zcomp_regenerated=0
     for cand in ${(f)"$(whence -pa "$tool")"}; do
       out="$("$cand" ${=args} 2>/dev/null)"
       if [[ -n "$out" ]]; then
-        print -r -- "$out" >| "$gen.tmp" && mv -f "$gen.tmp" "$gen" && zcomp_regenerated=1
+        print -r -- "$out" >| "$gen.tmp.$$" && mv -f "$gen.tmp.$$" "$gen" && zcomp_regenerated=1
         break
       fi
     done
   done
 }
-
-# Later entries end up first: generated files beat Homebrew's, which beat the rest.
-() {
-  local dir
-  for dir in "$HOME/.zfunc" /opt/homebrew/share/zsh/site-functions /home/linuxbrew/.linuxbrew/share/zsh/site-functions "$ZCOMP_GEN_DIR"; do
-    [[ -d "$dir" ]] && fpath=("$dir" $fpath)
-  done
-}
+[[ " ${fpath[*]} " == *" $ZCOMP_GEN_DIR "* ]] || fpath=("$ZCOMP_GEN_DIR" $fpath)
 
 autoload -Uz compinit
 local -a zcompdump_stale
@@ -284,10 +328,10 @@ fi
 
 # aws has no zsh script, only a bash-style completer; take the one that sits next
 # to the aws on PATH so the two versions match.
-autoload -Uz bashcompinit && bashcompinit
 () {
   local aws="${commands[aws]}" completer
   [[ -n "$aws" ]] || return
+  autoload -Uz bashcompinit && bashcompinit
   completer="${aws:A:h}/aws_completer"
   [[ -x "$completer" ]] || completer="${commands[aws_completer]}"
   [[ -x "$completer" ]] && complete -C "$completer" aws
@@ -304,8 +348,10 @@ autoload -Uz bashcompinit && bashcompinit
 }
 
 [[ -s "${BUN_INSTALL}/_bun" ]] && source "${BUN_INSTALL}/_bun"
+(( $+functions[__zoxide_z_complete] )) && compdef __zoxide_z_complete z
+}
 
-(( $+commands[dircolors] )) && eval "$(dircolors -b)"
+[[ -n "${TERM:-}" && "$TERM" != dumb ]] && __zsh_source_cached dircolors dircolors "" dircolors -b
 
 zstyle ':completion:*' matcher-list 'm:{a-z}={A-Za-z}'
 zstyle ':completion:*' list-colors "${(s.:.)LS_COLORS}"
@@ -318,14 +364,8 @@ zstyle ':fzf-tab:*' fzf-flags --delimiter='(\x00|\s+--\s+)' --nth=2
 zstyle ':fzf-tab:complete:(cd|__zoxide_z|__zoxide_zi):*' fzf-preview 'eza -1 --icons --color=always --group-directories-first -- "$realpath"'
 zstyle ':fzf-tab:complete:(ls|eza|cat|bat|less|head|tail|nvim|vim|cp|mv|rm|yazi|xdg-open|git-(add|diff|checkout|restore)):*' fzf-preview 'if [ -d "$realpath" ]; then eza -1 --icons --color=always --group-directories-first -- "$realpath"; elif [ -f "$realpath" ]; then bat --color=always --style=numbers --line-range=:100 -- "$realpath"; fi'
 
-zinit light Aloxaf/fzf-tab
-zinit ice wait lucid atload'_zsh_autosuggest_start'
-zinit light zsh-users/zsh-autosuggestions
-zinit ice wait lucid
-zinit light zdharma-continuum/fast-syntax-highlighting
-
-if command -v starship &>/dev/null; then
-  eval "$(starship init zsh)"
+if [[ -n "${TERM:-}" && "$TERM" != dumb ]]; then
+  __zsh_source_cached starship starship "${STARSHIP_CONFIG:-${XDG_CONFIG_HOME:-$HOME/.config}/starship.toml}" __zsh_gen_starship
 fi
 
 # clear and its prompt in one frame (synchronized output), so Ghostty's cursor trail runs whole.
@@ -343,45 +383,37 @@ if [[ "${TERM_PROGRAM:-}" == ghostty ]]; then
     add-zsh-hook precmd __sync_hook
 fi
 
-# Vim mode in the terminal (text objects, visual mode, vim-surround, vv to edit in $EDITOR).
+# Start in vi keymap before first prompt so line 1 is already in viins when zsh-vi-mode loads.
 # Set ZSH_VI_MODE=0 in $ZDOTDIR/.zshrc to revert to emacs mode.
 if (( ${ZSH_VI_MODE:-1} )); then
-    # Initialize eagerly so vicmd/visual bindings exist immediately and fzf/custom bindings
-    # below layer cleanly on top of zvm's keymaps.
-    ZVM_INIT_MODE=sourcing
-    ZVM_LAZY_KEYBINDINGS=false
-    function zvm_config() {
-        ZVM_LINE_INIT_MODE=$ZVM_MODE_INSERT
-        ZVM_SYSTEM_CLIPBOARD_ENABLED=true
-        # Standout (reverse video) follows Ghostty's active desktop theme and stays legible
-        # on translucent dark or light backgrounds instead of zvm's hardcoded #4e4e4e gray.
-        ZVM_VI_HIGHLIGHT_FOREGROUND=
-        ZVM_VI_HIGHLIGHT_BACKGROUND=
-        ZVM_VI_HIGHLIGHT_EXTRASTYLE=standout
-    }
-    zinit light jeffreytse/zsh-vi-mode
+    bindkey -v
+    KEYTIMEOUT=1
 else
     bindkey -e
 fi
 
-if command -v fzf &>/dev/null; then
-    eval "$(fzf --zsh 2>/dev/null)"
-    # Bind Ctrl+G (Go to directory) alongside Ctrl+T (files) and Ctrl+R (history).
-    for _map in emacs viins vicmd; do
-        bindkey -M "$_map" '^G' fzf-cd-widget
-    done
-    unset _map
-fi
+__zsh_source_cached fzf fzf "" fzf --zsh
 
-if command -v zoxide &>/dev/null; then
+if (( $+commands[zoxide] )); then
     unalias zi 2>/dev/null
-    eval "$(zoxide init zsh)"
+    __zsh_source_cached zoxide zoxide "" zoxide init zsh
 fi
 
 autoload -Uz up-line-or-beginning-search down-line-or-beginning-search edit-command-line
 zle -N up-line-or-beginning-search
 zle -N down-line-or-beginning-search
 zle -N edit-command-line
+
+__zsh_bind_keys() {
+if (( $+widgets[fzf-cd-widget] )); then
+    local _map
+    for _map in emacs viins vicmd; do
+        bindkey -M "$_map" '^G' fzf-cd-widget
+        bindkey -M "$_map" '^R' fzf-history-widget
+        bindkey -M "$_map" '^T' fzf-file-widget
+        bindkey -M "$_map" '\ec' fzf-cd-widget
+    done
+fi
 
 bindkey '^p' up-line-or-beginning-search
 bindkey '^n' down-line-or-beginning-search
@@ -401,7 +433,11 @@ if (( ${ZSH_VI_MODE:-1} )); then
     bindkey -M vicmd '^[[B' down-line-or-beginning-search
     bindkey -M vicmd '^[OA' up-line-or-beginning-search
     bindkey -M vicmd '^[OB' down-line-or-beginning-search
+    bindkey -M vicmd '^Z' __fancy_ctrl_z
 fi
+bindkey '^Z' __fancy_ctrl_z
+bindkey '^I' __tab_complete_dispatch
+}
 
 function __fancy_ctrl_z() {
     if [[ $#BUFFER -eq 0 ]]; then
@@ -413,10 +449,9 @@ function __fancy_ctrl_z() {
     fi
 }
 zle -N __fancy_ctrl_z
-bindkey '^Z' __fancy_ctrl_z
-(( ${ZSH_VI_MODE:-1} )) && bindkey -M vicmd '^Z' __fancy_ctrl_z
 
 function __tab_complete_dispatch() {
+    (( __zsh_deferred_done )) || __zsh_defer_load
     if (( ${+functions[fzf-tab-complete]} )); then
         zle fzf-tab-complete
     else
@@ -424,7 +459,56 @@ function __tab_complete_dispatch() {
     fi
 }
 zle -N __tab_complete_dispatch
-bindkey '^I' __tab_complete_dispatch
+__zsh_bind_keys
+
+# Defer non-first-frame interactive plugins until right after the first prompt renders.
+typeset -gi __zsh_deferred_done=0
+__zsh_defer_load() {
+    if (( $# )); then
+        zle -F "$1"
+        exec {1}<&-
+    fi
+    (( __zsh_deferred_done )) && return
+    __zsh_deferred_done=1
+
+    __zsh_init_completions
+    __zsh_load_plugin Aloxaf/fzf-tab fzf-tab.zsh
+
+    if (( ${ZSH_VI_MODE:-1} )); then
+        ZVM_INIT_MODE=sourcing
+        ZVM_LAZY_KEYBINDINGS=false
+        function zvm_config() {
+            ZVM_LINE_INIT_MODE=$ZVM_MODE_INSERT
+            ZVM_SYSTEM_CLIPBOARD_ENABLED=true
+            # Standout (reverse video) follows Ghostty's active desktop theme and stays legible
+            # on translucent dark or light backgrounds instead of zvm's hardcoded #4e4e4e gray.
+            ZVM_VI_HIGHLIGHT_FOREGROUND=
+            ZVM_VI_HIGHLIGHT_BACKGROUND=
+            ZVM_VI_HIGHLIGHT_EXTRASTYLE=standout
+        }
+        __zsh_load_plugin jeffreytse/zsh-vi-mode zsh-vi-mode.zsh
+    fi
+
+    __zsh_bind_keys
+    __zsh_load_plugin zsh-users/zsh-autosuggestions zsh-autosuggestions.zsh
+    (( $+functions[_zsh_autosuggest_start] )) && _zsh_autosuggest_start
+    __zsh_load_plugin zdharma-continuum/fast-syntax-highlighting fast-syntax-highlighting.plugin.zsh
+
+    (( ${ZSH_VI_MODE:-1} && $+functions[zvm_zle-line-init] )) && zvm_zle-line-init
+    zle && zle -R
+}
+
+__zsh_defer_schedule() {
+    add-zsh-hook -d precmd __zsh_defer_schedule
+    local fd
+    exec {fd}</dev/null
+    zle -F "$fd" __zsh_defer_load
+}
+
+if [[ -o zle && -n "${TERM:-}" && "$TERM" != dumb ]]; then
+    autoload -Uz add-zsh-hook
+    add-zsh-hook precmd __zsh_defer_schedule
+fi
 
 # Catch installers/agents that blindly write to ~/.zshrc despite ZDOTDIR.
 if [[ -f "$HOME/.zshrc" ]]; then
