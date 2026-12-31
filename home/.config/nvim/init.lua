@@ -1,7 +1,7 @@
 vim.loader.enable()
 
 -- Fast-path hal's compiled github_dark_default cache when ui.lua selects GitHub Dark:
--- avoids loading github-theme's setup/hashing modules (~2.5ms) during startup.
+-- avoids loading github-theme's setup/hashing modules (~6-8ms) during startup.
 local ui_path = vim.fn.stdpath("config") .. "/after/plugin/ui.lua"
 local ui_file = io.open(ui_path, "r")
 vim.g._has_desktop_ui = ui_file ~= nil
@@ -13,9 +13,11 @@ if ui_file then
 	if theme == "github" and variant ~= "light" then
 		local compiled = vim.fn.stdpath("cache") .. "/github-theme/github_dark_default_compiled"
 		local compiled_stat = vim.uv.fs_stat(compiled)
-		local plugins_stat = vim.uv.fs_stat(vim.fn.stdpath("config") .. "/lua/plugins/init.lua")
-		if compiled_stat and (not plugins_stat or compiled_stat.mtime.sec >= plugins_stat.mtime.sec) then
-			if vim.fn.argc(-1) > 0 then
+		local theme_stat = vim.uv.fs_stat(vim.fn.stdpath("config") .. "/lua/plugins/theme.lua")
+		if compiled_stat and (not theme_stat or compiled_stat.mtime.sec >= theme_stat.mtime.sec) then
+			local argc = vim.fn.argc(-1)
+			local is_dashboard = argc == 0 or (argc == 1 and vim.fn.isdirectory(vim.fn.argv(0, -1)) == 1)
+			if not is_dashboard then
 				pcall(dofile, compiled)
 			else
 				vim.g.colors_name = "github_dark_default"
@@ -40,6 +42,18 @@ if ui_file then
 					end,
 				})
 			end
+		else
+			-- Cache missing or older than theme.lua: recompile once after startup so the next launch hits fast-path.
+			vim.api.nvim_create_autocmd("User", {
+				pattern = "VeryLazy",
+				once = true,
+				callback = function()
+					local ok, gh = pcall(require, "github-theme")
+					if ok and type(gh.compile) == "function" then
+						pcall(gh.compile)
+					end
+				end,
+			})
 		end
 	end
 end

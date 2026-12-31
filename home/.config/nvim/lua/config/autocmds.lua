@@ -37,3 +37,45 @@ vim.api.nvim_create_autocmd("LspAttach", {
 -- Name the terminal tab (Rex or Ghostty) after the project's directory.
 vim.opt.title = true
 vim.opt.titlestring = "%{fnamemodify(getcwd(), ':t')}"
+
+-- Open snacks.explorer for `nvim <dir>` AFTER UIEnter (VeryLazy) instead of blocking first frame,
+-- and handle `:e <dir>` interactively once Neovim is running.
+local dir_group = vim.api.nvim_create_augroup("DeferredDirExplorer", { clear = true })
+if vim.fn.argc(-1) == 1 and vim.fn.isdirectory(vim.fn.argv(0, -1)) == 1 then
+	local initial_dir = vim.fn.fnamemodify(vim.fn.argv(0, -1), ":p")
+	vim.api.nvim_create_autocmd("BufEnter", {
+		group = dir_group,
+		once = true,
+		callback = function(ev)
+			if vim.v.vim_did_enter == 0 and vim.fn.isdirectory(ev.file) == 1 then
+				vim.api.nvim_buf_set_name(ev.buf, "")
+			end
+		end,
+	})
+	vim.api.nvim_create_autocmd("User", {
+		group = dir_group,
+		pattern = "VeryLazy",
+		once = true,
+		callback = function()
+			local ok, snacks = pcall(require, "snacks")
+			if ok and snacks.explorer then
+				local picker = snacks.explorer.open({ cwd = initial_dir })
+				if picker then
+					picker:focus()
+				end
+			end
+		end,
+	})
+end
+vim.api.nvim_create_autocmd("BufEnter", {
+	group = dir_group,
+	callback = function(ev)
+		if vim.v.vim_did_enter == 1 and ev.file ~= "" and vim.fn.isdirectory(ev.file) == 1 then
+			local ok, snacks = pcall(require, "snacks")
+			if ok and snacks.explorer then
+				snacks.explorer.open({ cwd = ev.file })
+				snacks.bufdelete.delete(ev.buf)
+			end
+		end
+	end,
+})

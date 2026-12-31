@@ -90,7 +90,7 @@ load helpers
 }
 
 @test "nvim github_dark_default overrides CursorLine and checks compiled cache freshness" {
-    grep -q 'CursorLine = { bg = "#161b22" }' "$REPO/home/.config/nvim/lua/plugins/init.lua"
-    grep -q 'compiled_stat.mtime.sec >= plugins_stat.mtime.sec' "$REPO/home/.config/nvim/init.lua"
+    grep -q 'CursorLine = { bg = "#161b22" }' "$REPO/home/.config/nvim/lua/plugins/theme.lua"
+    grep -q 'compiled_stat.mtime.sec >= theme_stat.mtime.sec' "$REPO/home/.config/nvim/init.lua"
     grep -q 'vim\.g\.inline_diff' "$REPO/home/.config/nvim/lua/plugins/init.lua"
 }
