@@ -31,47 +31,6 @@ return {
 		},
 	},
 
-	{
-		-- LazyVim ships tokyonight lazy; load eagerly only when hal's after/plugin/ui.lua is absent (e.g. macOS).
-		"folke/tokyonight.nvim",
-		lazy = vim.g._has_desktop_ui == true,
-		priority = 1000,
-		opts = {
-			style = "moon",
-			transparent = true,
-			styles = { sidebars = "transparent", floats = "transparent" },
-		},
-	},
-
-	{
-		-- Alternative theme, loaded on demand by :colorscheme github_dark_default.
-		"projekt0n/github-nvim-theme",
-		name = "github-theme",
-		config = function()
-			require("github-theme").setup({
-				options = {
-					transparent = false,
-					darken = {
-						floats = true,
-						sidebars = { enable = true },
-					},
-				},
-				groups = {
-					github_dark_default = {
-						CursorLine = { bg = "#161b22" },
-						NormalSB = { bg = "#010409" },
-						NormalFloat = { bg = "#010409" },
-						FloatBorder = { fg = "#30363d", bg = "#010409" },
-						WinSeparator = { fg = "#30363d" },
-						SnacksPicker = { bg = "#010409" },
-						SnacksPickerList = { bg = "#010409" },
-						SnacksPickerBorder = { fg = "#30363d", bg = "#010409" },
-					},
-				},
-			})
-		end,
-	},
-
 	{ "folke/flash.nvim", enabled = false },
 
 	{
@@ -529,7 +488,9 @@ return {
 				},
 			}
 			opts.terminal = { win = { wo = { winbar = "" } } }
-			opts.explorer = { replace_netrw = true }
+			-- Defer directory explorer past UIEnter instead of snacks' synchronous replace_netrw
+			-- (which loads snacks.picker + mini.icons before first frame, adding ~60-80ms to `nvim .`).
+			opts.explorer = { enabled = false, replace_netrw = false }
 			opts.picker = vim.tbl_deep_extend("force", opts.picker or {}, {
 				ignored = false,
 				config = function(picker_opts)
@@ -573,11 +534,12 @@ return {
 					},
 				},
 			})
-			local intro = require("config.matrix_intro")
+			local argc = vim.fn.argc(-1)
+			local is_dashboard = argc == 0 or (argc == 1 and vim.fn.isdirectory(vim.fn.argv(0, -1)) == 1)
 			opts.dashboard = {
 				enabled = true,
 				preset = {
-					header = intro.shows_on_start() and table.concat(intro.logo, "\n") or "",
+					header = is_dashboard and table.concat(require("config.matrix_intro").logo, "\n") or "",
 				},
 				sections = {
 					{ section = "header" },
