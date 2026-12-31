@@ -72,20 +72,26 @@ EOF
         return 1
     fi
 
-    # 2. Timing gate (3-run median): `nvim <dir>` must stay within +10ms of bare `nvim`,
-    # and bare `nvim` must stay within budget (default 45ms ceiling for balanced/1.7-2.1GHz; override via NVIM_STARTUP_BUDGET_MS).
-    local budget="${NVIM_STARTUP_BUDGET_MS:-45}"
-    python3 - "$tmp/cfg" "$tmp/cache" "$REPO" "$budget" <<'PY'
-import statistics, subprocess, sys, tempfile, os
+    # 2. Timing gate (3-run median) backed by tests/baselines.json:
+    # `nvim <dir>` must stay within dir_delta of bare `nvim`, bare must stay within budget, and v:errmsg must stay empty.
+    python3 - "$tmp/cfg" "$tmp/cache" "$REPO" "${NVIM_STARTUP_BUDGET_MS:-}" <<'PY'
+import json, os, statistics, subprocess, sys, tempfile
+from pathlib import Path
 
-cfg, cache, repo, budget = sys.argv[1], sys.argv[2], sys.argv[3], float(sys.argv[4])
+cfg, cache, repo, budget_override = sys.argv[1:5]
+baselines = json.loads((Path(repo) / "tests/baselines.json").read_text(encoding="utf-8"))
+budget = float(budget_override) if budget_override else float(baselines["nvim_bare_max_ms"])
+delta_max = float(baselines["nvim_dir_delta_max_ms"])
 env = {**os.environ, "XDG_CONFIG_HOME": cfg, "XDG_CACHE_HOME": cache}
 
 def measure(args):
     vals = []
     for _ in range(3):
         with tempfile.NamedTemporaryFile(suffix=".log") as f:
-            subprocess.run(["nvim", "--headless", "--startuptime", f.name, *args, "-c", "qa!"], env=env, check=True)
+            subprocess.run(
+                ["nvim", "--headless", "--startuptime", f.name, *args, "-c", 'if v:errmsg != "" | cquit 2 | endif', "-c", "qa!"],
+                env=env, check=True, timeout=5,
+            )
             for ln in open(f.name):
                 if "NVIM STARTED" in ln:
                     vals.append(float(ln.split()[0]))
@@ -96,6 +102,6 @@ bare = measure([])
 dir_ms = measure([repo])
 print(f"nvim startup medians: bare={bare:.1f}ms, dir={dir_ms:.1f}ms, delta={dir_ms - bare:+.1f}ms (budget={budget:.0f}ms)")
 assert bare <= budget, f"bare nvim startup {bare:.1f}ms exceeded budget {budget:.0f}ms"
-assert (dir_ms - bare) <= 10.0, f"nvim <dir> ({dir_ms:.1f}ms) regressed by {dir_ms - bare:.1f}ms over bare ({bare:.1f}ms)"
+assert (dir_ms - bare) <= delta_max, f"nvim <dir> ({dir_ms:.1f}ms) regressed by {dir_ms - bare:.1f}ms over bare ({bare:.1f}ms, limit {delta_max:.0f}ms)"
 PY
 }

@@ -1,0 +1,40 @@
+#!/usr/bin/env bash
+# Runs the test suite on the staged index snapshot, skipping if this exact tree already passed.
+set -euo pipefail
+
+[[ -z "${FILES_PRE_COMMIT_RUNNING:-}" ]] || exit 0
+export FILES_PRE_COMMIT_RUNNING=1
+
+real_git_dir="$(git rev-parse --absolute-git-dir)"
+real_common_dir="$(git rev-parse --path-format=absolute --git-common-dir)"
+real_index="$(realpath "${GIT_INDEX_FILE:-$real_git_dir/index}")"
+staged_tree="$(GIT_DIR="$real_git_dir" GIT_INDEX_FILE="$real_index" git write-tree)"
+stamp="$real_git_dir/files-tested-tree"
+if [[ -z "${FILES_FORCE_PRE_COMMIT:-}" && -f "$stamp" && "$(cat "$stamp")" == "$staged_tree" ]]; then
+    echo "pre-commit: staged tree already passed tests/run (skipping duplicate run)" >&2
+    exit 0
+fi
+
+stage="$(mktemp -d)"
+trap 'rm -rf "$stage"' EXIT
+
+GIT_DIR="$real_git_dir" GIT_INDEX_FILE="$real_index" GIT_WORK_TREE="$stage" \
+    git checkout-index --all --prefix="$stage/"
+
+mkdir -p "$stage/.git"
+cp "$real_git_dir/HEAD" "$stage/.git/HEAD"
+cp "$real_index" "$stage/.git/index"
+for item in objects refs packed-refs info; do
+    if [[ -e "$real_common_dir/$item" ]]; then
+        ln -s "$real_common_dir/$item" "$stage/.git/$item"
+    fi
+done
+unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES
+
+"$stage/tests/run" >"$stage.log" 2>&1 || {
+    awk '/^not ok/ { p = 1 } /^ok / { p = 0 } p' "$stage.log" >&2
+    echo "pre-commit: tests failed on staged files (full log: $stage.log)" >&2
+    exit 1
+}
+rm -f "$stage.log"
+printf '%s\n' "$staged_tree" >"$stamp"

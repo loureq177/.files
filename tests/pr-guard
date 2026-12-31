@@ -1,0 +1,172 @@
+#!/usr/bin/env python3
+"""Deterministic PR guard: diff size budget, baseline ratchet, and test-deletion holdout.
+
+Usage: tests/pr-guard [--base REF] [--working-tree] [--labels CSV] [--repo PATH]
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+NON_PROD_RE = re.compile(
+    r"(^|/)(tests?/|__tests__/|\.github/|\.githooks/|docs/|README\.md$|AGENTS\.md$|CODING_STANDARDS\.md$|"
+    r".*\.md$|uv\.lock$|package-lock\.json$|pnpm-lock\.yaml$|Cargo\.lock$|lazy-lock\.json$)"
+)
+TEST_FILE_RE = re.compile(r"(^|/)(tests?/|__tests__/|test_[^/]+|[^/]+_test\.[^/]+|[^/]+\.bats$)")
+TEST_DECL_RE = re.compile(r"^\s*(?:@test\s+|(?:async\s+)?def\s+test_\w+\s*\()")
+BASELINES_REL = "tests/baselines.json"
+
+
+def _git(repo: Path, *args: str, check: bool = True) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(["git", "-C", str(repo), *args], capture_output=True, text=True, check=check)
+
+
+def _resolve_base(repo: Path, requested: str | None) -> str:
+    candidates = [requested] if requested else ["origin/main", "main", "HEAD~1"]
+    for ref in candidates:
+        if ref and _git(repo, "rev-parse", "--verify", "--quiet", ref, check=False).returncode == 0:
+            return ref
+    return "HEAD"
+
+
+def _diff_args(base: str, working_tree: bool) -> list[str]:
+    return [base] if working_tree else [f"{base}...HEAD"]
+
+
+def _load_json_ref(repo: Path, ref: str, rel: str) -> dict[str, object] | None:
+    res = _git(repo, "show", f"{ref}:{rel}", check=False)
+    if res.returncode != 0:
+        return None
+    data = json.loads(res.stdout)
+    return data if isinstance(data, dict) else None
+
+
+def _load_json_current(repo: Path, rel: str, working_tree: bool) -> dict[str, object] | None:
+    if working_tree:
+        path = repo / rel
+        if not path.is_file():
+            return None
+        data = json.loads(path.read_text(encoding="utf-8"))
+        return data if isinstance(data, dict) else None
+    return _load_json_ref(repo, "HEAD", rel)
+
+
+def _check_prod_loc(repo: Path, diff_spec: list[str], max_loc: int, labels: set[str]) -> list[str]:
+    if "allow-large-pr" in labels:
+        return []
+    out = _git(repo, "diff", "--numstat", *diff_spec).stdout
+    total = 0
+    files: list[tuple[int, str]] = []
+    for line in out.splitlines():
+        parts = line.split("\t", 2)
+        if len(parts) != 3 or parts[0] == "-" or parts[1] == "-":
+            continue
+        added, deleted, rel = int(parts[0]), int(parts[1]), parts[2]
+        if NON_PROD_RE.search(rel):
+            continue
+        churn = added + deleted
+        total += churn
+        files.append((churn, rel))
+    if total <= max_loc:
+        return []
+    top = ", ".join(f"{rel} ({n})" for n, rel in sorted(files, reverse=True)[:5])
+    return [
+        (
+            f"PR prod diff is {total} LOC (limit {max_loc}). "
+            f"Split into smaller single-concern PRs or add label 'allow-large-pr'. Top files: {top}"
+        )
+    ]
+
+
+def _check_baselines(repo: Path, base: str, working_tree: bool, labels: set[str]) -> list[str]:
+    if "allow-baseline-change" in labels:
+        return []
+    base_data = _load_json_ref(repo, base, BASELINES_REL)
+    if base_data is None:
+        return []
+    cur_data = _load_json_current(repo, BASELINES_REL, working_tree)
+    if cur_data is None:
+        return [f"{BASELINES_REL} was deleted; restore it or add label 'allow-baseline-change'."]
+    problems: list[str] = []
+    for key, base_val in base_data.items():
+        if not isinstance(base_val, (int, float)) or isinstance(base_val, bool):
+            continue
+        cur_val = cur_data.get(key)
+        if not isinstance(cur_val, (int, float)) or isinstance(cur_val, bool):
+            problems.append(f"{BASELINES_REL}: key '{key}' removed (was {base_val}); add label 'allow-baseline-change' if intentional.")
+        elif cur_val > base_val:
+            problems.append(
+                f"{BASELINES_REL}: threshold '{key}' loosened {base_val} -> {cur_val}. "
+                "Fix the regression instead of raising the budget (or add label 'allow-baseline-change')."
+            )
+    return problems
+
+
+def _check_deleted_tests(repo: Path, diff_spec: list[str], labels: set[str]) -> list[str]:
+    if "allow-baseline-change" in labels:
+        return []
+    diff = _git(repo, "diff", "-U0", *diff_spec, "--", "tests").stdout
+    old_file = ""
+    current_file = ""
+    counts: dict[str, list[int]] = {}
+    for line in diff.splitlines():
+        if line.startswith("--- "):
+            old_file = line[6:] if line.startswith("--- a/") else ""
+            current_file = ""
+            continue
+        if line.startswith("+++ "):
+            new_file = line[6:] if line.startswith("+++ b/") else ""
+            current_file = new_file or old_file
+            continue
+        if not current_file or not TEST_FILE_RE.search(current_file):
+            continue
+        if line.startswith("+") and TEST_DECL_RE.match(line[1:]):
+            counts.setdefault(current_file, [0, 0])[0] += 1
+        elif line.startswith("-") and TEST_DECL_RE.match(line[1:]):
+            counts.setdefault(current_file, [0, 0])[1] += 1
+    problems: list[str] = []
+    for rel, (added, removed) in sorted(counts.items()):
+        if removed > added:
+            problems.append(
+                f"{rel}: removed {removed - added} test case(s) (removed={removed}, added={added}). "
+                "Keep existing regression guards or add label 'allow-baseline-change'."
+            )
+    return problems
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="Enforce PR prod LOC budget, baseline ratchets, and test holdouts.")
+    parser.add_argument("--base", default=None, help="Base git ref (default: origin/main)")
+    parser.add_argument("--working-tree", action="store_true", help="Diff base against working tree instead of HEAD")
+    parser.add_argument("--labels", default=os.environ.get("PR_LABELS", ""), help="Comma-separated PR labels")
+    parser.add_argument("--repo", default=None, help="Repository root (default: script's parent repo)")
+    args = parser.parse_args()
+
+    repo = Path(args.repo).resolve() if args.repo else Path(__file__).resolve().parent.parent
+    base = _resolve_base(repo, args.base)
+    diff_spec = _diff_args(base, args.working_tree)
+    labels = {tok.strip() for tok in args.labels.split(",") if tok.strip()}
+
+    baseline_doc = _load_json_ref(repo, base, BASELINES_REL) or _load_json_current(repo, BASELINES_REL, args.working_tree) or {}
+    max_loc = int(baseline_doc.get("max_pr_prod_loc", 250)) if isinstance(baseline_doc.get("max_pr_prod_loc", 250), (int, float)) else 250
+
+    problems = [
+        *_check_prod_loc(repo, diff_spec, max_loc, labels),
+        *_check_baselines(repo, base, args.working_tree, labels),
+        *_check_deleted_tests(repo, diff_spec, labels),
+    ]
+    if problems:
+        for item in problems:
+            print(f"pr-guard: {item}", file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

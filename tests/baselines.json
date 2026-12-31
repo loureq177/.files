@@ -1,0 +1,6 @@
+{
+  "max_pr_prod_loc": 250,
+  "nvim_bare_max_ms": 45,
+  "nvim_dir_delta_max_ms": 10,
+  "zsh_startup_max_ms": 80
+}
