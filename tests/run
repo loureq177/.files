@@ -2,6 +2,7 @@
 # Runs the test suite.
 #
 #   tests/run                 everything
+#   tests/run --changed       fast syntax/lint only on modified files (<1.5s)
 #   tests/run static          only tests/static.bats
 #   tests/run -f 'hyprland'   only tests whose name matches the regex
 #
@@ -10,17 +11,74 @@
 set -uo pipefail
 
 cd "$(dirname "${BASH_SOURCE[0]}")" || exit 2
+REPO="$(cd .. && pwd)"
+
+run_changed() {
+    local -a files=()
+    local f first bad=0
+    mapfile -t files < <(
+        {
+            git -C "$REPO" diff --name-only HEAD 2>/dev/null || true
+            git -C "$REPO" ls-files --others --exclude-standard 2>/dev/null || true
+        } | sort -u
+    )
+    if ((${#files[@]} == 0)) && git -C "$REPO" rev-parse --verify --quiet origin/main >/dev/null 2>&1; then
+        mapfile -t files < <(git -C "$REPO" diff --name-only origin/main...HEAD 2>/dev/null || true)
+    fi
+    for f in "${files[@]}"; do
+        [[ -f "$REPO/$f" ]] || continue
+        IFS= read -r first <"$REPO/$f" || first=""
+        case "$f" in
+        *.sh | *.bash)
+            bash -n "$REPO/$f" || bad=1
+            command -v shellcheck >/dev/null && { shellcheck -S warning -s bash -x -e SC1090,SC1091 "$REPO/$f" || bad=1; }
+            ;;
+        *.zsh | home/.zshenv.example | home/.config/zsh/.zshrc.example)
+            command -v zsh >/dev/null && { zsh -n "$REPO/$f" || bad=1; }
+            ;;
+        *.lua)
+            command -v luac >/dev/null && { luac -p "$REPO/$f" || bad=1; }
+            ;;
+        *.py)
+            python3 -m py_compile "$REPO/$f" || bad=1
+            command -v ruff >/dev/null && { ruff check --no-cache --quiet "$REPO/$f" || bad=1; }
+            ;;
+        *.json)
+            python3 -c 'import json, sys; json.load(open(sys.argv[1], encoding="utf-8"))' "$REPO/$f" || bad=1
+            ;;
+        *.toml)
+            python3 -c 'import sys, tomllib; tomllib.load(open(sys.argv[1], "rb"))' "$REPO/$f" || bad=1
+            ;;
+        *)
+            if [[ "$first" =~ ^#!.*[/\ ]bash($|\ ) ]]; then
+                bash -n "$REPO/$f" || bad=1
+                command -v shellcheck >/dev/null && { shellcheck -S warning -s bash -x -e SC1090,SC1091 "$REPO/$f" || bad=1; }
+            elif [[ "$first" =~ ^#!.*[/\ ]sh($|\ ) ]]; then
+                sh -n "$REPO/$f" || bad=1
+            elif [[ "$first" =~ ^#!.*[/\ ]python3?($|\ ) ]]; then
+                python3 -m py_compile "$REPO/$f" || bad=1
+                command -v ruff >/dev/null && { ruff check --no-cache --quiet "$REPO/$f" || bad=1; }
+            fi
+            ;;
+        esac
+    done
+    return "$bad"
+}
 
 filter=()
 bats_files=()
 while (($#)); do
     case "$1" in
+    --changed)
+        run_changed
+        exit $?
+        ;;
     -f | --filter)
         filter=(--filter "${2:?--filter needs a regex}")
         shift
         ;;
     -h | --help)
-        sed -n '2,9s/^# \{0,1\}//p' "$(basename "${BASH_SOURCE[0]}")"
+        sed -n '2,10s/^# \{0,1\}//p' "$(basename "${BASH_SOURCE[0]}")"
         exit 0
         ;;
     *)
@@ -35,11 +93,17 @@ while (($#)); do
     esac
     shift
 done
+full_suite=0
+((${#filter[@]} == 0 && ${#bats_files[@]} == 0)) && full_suite=1
 ((${#bats_files[@]})) || bats_files=(*.bats)
 
 if ! command -v bats >/dev/null; then
     echo "tests/run: bats is not installed (pacman -S bats / brew install bats-core)" >&2
     exit 2
+fi
+
+if [[ -z "${FILES_PRE_COMMIT_RUNNING:-}" && -e "$REPO/.git" && ! -L "$REPO/.git/objects" && -d "$REPO/.githooks" ]]; then
+    git -C "$REPO" config core.hooksPath .githooks 2>/dev/null || true
 fi
 
 jobs=()
@@ -49,6 +113,17 @@ if command -v parallel >/dev/null && ((${#bats_files[@]} > 1)); then
 fi
 
 if bats "${jobs[@]}" "${filter[@]}" "${bats_files[@]}"; then
+    if ((full_suite)) && [[ -z "${FILES_PRE_COMMIT_RUNNING:-}" && -e "$REPO/.git" && ! -L "$REPO/.git/objects" ]]; then
+        _git_dir="$(git -C "$REPO" rev-parse --absolute-git-dir 2>/dev/null || true)"
+        if [[ -n "$_git_dir" ]]; then
+            _tmp_idx="$(mktemp)"
+            [[ -f "$_git_dir/index" ]] && cp "$_git_dir/index" "$_tmp_idx"
+            _wt_tree="$(GIT_INDEX_FILE="$_tmp_idx" git -C "$REPO" add -A 2>/dev/null &&
+                GIT_INDEX_FILE="$_tmp_idx" git -C "$REPO" write-tree 2>/dev/null || true)"
+            rm -f "$_tmp_idx"
+            [[ -n "$_wt_tree" ]] && printf '%s\n' "$_wt_tree" >"$_git_dir/files-tested-tree"
+        fi
+    fi
     echo "All tests passed."
 else
     echo "FAILED: see the 'not ok' lines above." >&2

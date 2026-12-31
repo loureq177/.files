@@ -127,6 +127,28 @@ PY
     done
 }
 
+@test "zsh repo never tracks conflicting home/.zshrc and interactive startup stays within baseline" {
+    [[ ! -e "$REPO/home/.zshrc" ]] || fail "home/.zshrc must not exist (ZDOTDIR is ~/.config/zsh)"
+    setup_zvm_env
+    run python3 - "$REPO" "$TEST_ZDOTDIR" "$TEST_XDG_DATA" "$TEST_CACHE" "$TEST_STATE" <<'PY'
+import json, os, statistics, subprocess, sys, time
+from pathlib import Path
+
+repo, zdotdir, xdg_data, cache_dir, state_dir = sys.argv[1:6]
+limit_ms = float(json.loads((Path(repo) / "tests/baselines.json").read_text(encoding="utf-8"))["zsh_startup_max_ms"])
+env = {**os.environ, "ZDOTDIR": zdotdir, "XDG_DATA_HOME": xdg_data, "XDG_CACHE_HOME": cache_dir, "ZSH_STATE_DIR": state_dir}
+subprocess.run(["zsh", "-i", "-c", "exit"], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=True, timeout=5)
+vals = []
+for _ in range(5):
+    t0 = time.perf_counter()
+    subprocess.run(["zsh", "-i", "-c", "exit"], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=True, timeout=5)
+    vals.append((time.perf_counter() - t0) * 1000.0)
+med = statistics.median(vals)
+assert med <= limit_ms, f"zsh startup median {med:.1f}ms exceeded baseline {limit_ms:.0f}ms ({[round(v, 1) for v in vals]})"
+PY
+    assert_status 0
+}
+
 @test "zsh-vi-mode line visual (V) highlights with standout and yanks selected lines to clipboard" {
     setup_zvm_env
     run python3 - "$TEST_ZDOTDIR" "$TEST_XDG_DATA" "$TEST_STATE" "$TEST_BIN" "$TEST_CLIP" <<'PY'

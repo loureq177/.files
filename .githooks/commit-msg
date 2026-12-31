@@ -1,0 +1,70 @@
+#!/usr/bin/env bash
+# Validate commit/PR subject: "area: what it does now", <=72 chars, no AI attribution.
+#
+#   commit-msg FILE                         git hook (strips comments; allows merge/fixup)
+#   commit-msg --pr FILE                    PR squash-merge "<title> (#N)" and body
+set -uo pipefail
+
+MAX_SUBJECT=72
+NL=$'\n'
+AI_ATTRIBUTION_RE="(^|${NL})co-authored-by:[^${NL}]*(anthropic|copilot|cursor|gemini|openai|bot([^a-z0-9_]|$))|generated with [^${NL}]*(ai|agent|code|copilot)"
+
+check_msg() {
+    local msg=$1 pr_mode=${2:-0}
+    local subject="${msg%%$'\n'*}"
+    local title="$subject"
+
+    if ((pr_mode)); then
+        case "$subject" in
+        'Revert "'*) return 0 ;;
+        esac
+    else
+        case "$subject" in
+        'Merge '* | 'Revert "'* | 'fixup! '* | 'squash! '* | 'amend! '*) return 0 ;;
+        esac
+    fi
+
+    if [[ "$subject" =~ ^(.*)\ \(#[0-9]+\)$ ]]; then
+        title="${BASH_REMATCH[1]}"
+    fi
+
+    local problems=()
+    if ((pr_mode)); then
+        case "$title" in
+        'Merge '* | 'fixup! '* | 'squash! '* | 'amend! '*)
+            problems+=("PR title must not start with Merge/fixup!/squash!/amend!")
+            ;;
+        esac
+    fi
+    [[ "$title" =~ ^[a-z0-9][a-z0-9\ ,./_+-]*:\ [^\ ] ]] ||
+        problems+=("the subject is not \"area: what it does now\" (area in lowercase)")
+    local len=${#title}
+    ((pr_mode)) && len=${#subject}
+    ((len <= MAX_SUBJECT)) ||
+        problems+=("the subject has $len characters, at most $MAX_SUBJECT")
+    [[ "$title" != *. ]] || problems+=("the subject ends with a full stop")
+    [[ "$msg" != *$'\n'* || "$msg" == "$subject"$'\n\n'* ]] ||
+        problems+=("no blank line between the subject and the body")
+
+    shopt -s nocasematch
+    if [[ "$msg" =~ $AI_ATTRIBUTION_RE ]]; then
+        problems+=("AI attribution (Co-Authored-By, Generated with)")
+    fi
+    shopt -u nocasematch
+
+    ((${#problems[@]})) || return 0
+    printf 'commit-msg: %s\n' "${problems[@]}" >&2
+    printf '  %s\n' "$subject" >&2
+    return 1
+}
+
+case "${1:-}" in
+--pr)
+    msg="$(git stripspace <"${2:?missing message file}")"
+    check_msg "$msg" 1
+    ;;
+*)
+    msg="$(git stripspace --strip-comments <"${1:?missing message file}")"
+    check_msg "$msg" 0
+    ;;
+esac

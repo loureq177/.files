@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+# Single deterministic pre-PR verification gate: fast changed-file lint -> full tests -> pr-guard.
+set -euo pipefail
+
+REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+start_sec="$SECONDS"
+log="$(mktemp)"
+trap 'rm -f "$log"' EXIT
+
+if ! "$REPO/tests/run" --changed >"$log" 2>&1; then
+    cat "$log" >&2
+    exit 1
+fi
+
+if ! "$REPO/tests/run" >"$log" 2>&1; then
+    awk '/^not ok/ { p = 1 } /^ok / { p = 0 } p' "$log" >&2
+    echo "gate: full test suite failed" >&2
+    exit 1
+fi
+
+if ! "$REPO/tests/pr-guard" --working-tree >"$log" 2>&1; then
+    cat "$log" >&2
+    exit 1
+fi
+
+printf 'GATE PASS (%ds)\n' "$((SECONDS - start_sec))"

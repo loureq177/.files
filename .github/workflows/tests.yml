@@ -2,12 +2,44 @@ name: tests
 
 on:
   push:
+    branches: [main]
   pull_request:
+    types: [opened, synchronize, reopened, edited, labeled, unlabeled]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
+  pr-guard:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Check PR title, diff budget, and baseline holdouts
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+          PR_LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
+        run: |
+          msg="$(mktemp)"
+          trap 'rm -f "$msg"' EXIT
+          printf '%s (#%s)\n\n%s\n' "$PR_TITLE" "$PR_NUMBER" "$PR_BODY" >"$msg"
+          .githooks/commit-msg --pr "$msg"
+          tests/pr-guard --base "origin/${{ github.base_ref }}"
+
   tests:
     runs-on: ubuntu-latest
     container: archlinux:latest
+    timeout-minutes: 15
     steps:
       - name: Install tools
         run: |
@@ -16,6 +48,8 @@ jobs:
           useradd -m tester
 
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Run tests
         run: |
