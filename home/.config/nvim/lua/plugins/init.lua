@@ -482,7 +482,16 @@ return {
 	{
 		"folke/snacks.nvim",
 		opts = function(_, opts)
-			opts.image = { enabled = true }
+			opts.image = {
+				enabled = true,
+				convert = {
+					magick = {
+						-- 120 DPI without pixel-scanning -trim speeds up Ghostscript/ImageMagick
+						-- PDF conversion ~2.5-3x for direct buffer opens and systems without pdftoppm.
+						pdf = { "-density", 120, "{src}[{page}]", "-background", "white", "-alpha", "remove" },
+					},
+				},
+			}
 			opts.scroll = {
 				animate = { duration = { step = 10, total = 150 }, easing = "linear" },
 				-- Match the 200ms key-repeat delay so holding <C-d>/<C-u> enters repeat cadence immediately.
@@ -523,6 +532,40 @@ return {
 			opts.explorer = { replace_netrw = true }
 			opts.picker = vim.tbl_deep_extend("force", opts.picker or {}, {
 				ignored = false,
+				config = function(picker_opts)
+					require("config.pdf_preview").install()
+					return picker_opts
+				end,
+				actions = {
+					preview_scroll_down = function(picker)
+						require("config.pdf_preview").scroll(picker, 1)
+					end,
+					preview_scroll_up = function(picker)
+						require("config.pdf_preview").scroll(picker, -1)
+					end,
+				},
+				win = {
+					input = {
+						keys = {
+							["<PageDown>"] = { "preview_scroll_down", mode = { "i", "n" } },
+							["<PageUp>"] = { "preview_scroll_up", mode = { "i", "n" } },
+						},
+					},
+					list = {
+						keys = {
+							["<PageDown>"] = "preview_scroll_down",
+							["<PageUp>"] = "preview_scroll_up",
+						},
+					},
+					preview = {
+						keys = {
+							["<c-f>"] = "preview_scroll_down",
+							["<c-b>"] = "preview_scroll_up",
+							["<PageDown>"] = "preview_scroll_down",
+							["<PageUp>"] = "preview_scroll_up",
+						},
+					},
+				},
 				sources = {
 					explorer = {
 						auto_close = true,
