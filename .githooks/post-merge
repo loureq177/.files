@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+# Re-stow home/ into ~ when a pull/merge in the live ~/.files checkout changes home/ or .stowrc.
+set -euo pipefail
+
+command -v stow >/dev/null 2>&1 || exit 0
+
+top="$(git rev-parse --show-toplevel 2>/dev/null || true)"
+live_repo="${FILES_LIVE_REPO:-$HOME/.files}"
+target="${FILES_STOW_TARGET:-$HOME}"
+[ -n "$top" ] && [ -d "$live_repo" ] || exit 0
+
+# Only restow the live checkout (never worktrees or secondary clones).
+[ "$(cd "$top" && pwd -P)" = "$(cd "$live_repo" && pwd -P)" ] || exit 0
+
+if git rev-parse -q --verify ORIG_HEAD >/dev/null 2>&1; then
+    git diff --quiet ORIG_HEAD HEAD -- home/ .stowrc && exit 0
+fi
+
+cd "$top"
+if ! err="$(stow --simulate --restow --target "$target" home 2>&1)"; then
+    printf 'post-merge: stow conflict (resolve and run %s/install.sh):\n%s\n' "$top" "$err" >&2
+    exit 0
+fi
+stow --restow --target "$target" home

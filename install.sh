@@ -153,6 +153,9 @@ if ! err="$(stow --simulate --restow --target ~ home 2>&1)"; then
     exit 1
 fi
 stow --verbose --restow --target ~ home
+if [ -d .git ] && [ -d .githooks ]; then
+    git config core.hooksPath .githooks
+fi
 
 # The files tools write to are this machine's own, not links into the repo: installers
 # and `git config --global` write there, and each one pulls in the shared config. A link

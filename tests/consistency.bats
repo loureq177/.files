@@ -95,6 +95,7 @@ load helpers
     grep -q 'vim\.g\.inline_diff' "$REPO/home/.config/nvim/lua/plugins/init.lua"
 }
 
+<<<<<<< HEAD
 @test "sysupdate.d/dotfiles.sh fast-forwards main, idempotently restows, and guards dev state" {
     need stow
     local hook="$REPO/home/.config/sysupdate.d/dotfiles.sh"
@@ -166,4 +167,59 @@ load helpers
     run run_hook
     assert_status 0
     [[ "$output" == "⚠ local main diverged (skipped)" ]] || fail "diverged main not skipped:" "$output"
+}
+
+@test "post-merge hook restows newly pulled files only in the live checkout" {
+    need stow
+    local origin="$BATS_TEST_TMPDIR/origin.git"
+    local live="$BATS_TEST_TMPDIR/live"
+    local other="$BATS_TEST_TMPDIR/other"
+    local target="$BATS_TEST_TMPDIR/home"
+    mkdir -p "$target"
+
+    git init -q --bare "$origin"
+    git clone -q "$origin" "$live"
+    git -C "$live" checkout -q -b main
+    git -C "$live" config user.email "test@example.com"
+    git -C "$live" config user.name "Test"
+    mkdir -p "$live/.githooks" "$live/home/.config/demo"
+    cp "$REPO/.stowrc" "$live/.stowrc"
+    cp "$REPO/.githooks/post-merge" "$live/.githooks/post-merge"
+    chmod +x "$live/.githooks/post-merge"
+    printf 'return 1\n' >"$live/home/.config/demo/a.lua"
+    git -C "$live" add -A
+    git -C "$live" commit -q -m "chore: initial"
+    git -C "$live" push -q -u origin main
+    git -C "$live" config core.hooksPath .githooks
+    (cd "$live" && stow --target "$target" home)
+    [[ -L "$target/.config/demo/a.lua" ]]
+
+    # Push a new file from a third clone and pull into `other` first: hook runs but must not touch $target.
+    local pusher="$BATS_TEST_TMPDIR/pusher"
+    git clone -q "$origin" "$other"
+    git -C "$other" config core.hooksPath .githooks
+    git clone -q "$origin" "$pusher"
+    git -C "$pusher" config user.email "test@example.com"
+    git -C "$pusher" config user.name "Test"
+    printf 'return 2\n' >"$pusher/home/.config/demo/b.lua"
+    git -C "$pusher" add -A
+    git -C "$pusher" commit -q -m "feat: add b"
+    git -C "$pusher" push -q origin main
+    FILES_LIVE_REPO="$live" FILES_STOW_TARGET="$target" git -C "$other" pull -q --ff-only origin main
+    [[ ! -e "$target/.config/demo/b.lua" ]]
+
+    # Pulling in the live checkout restows the new file automatically.
+    FILES_LIVE_REPO="$live" FILES_STOW_TARGET="$target" git -C "$live" pull -q --ff-only origin main
+    [[ -L "$target/.config/demo/b.lua" ]]
+
+    # On a stow conflict, warn on stderr without overwriting the existing file or failing the pull.
+    printf 'local\n' >"$target/.config/demo/c.lua"
+    printf 'repo\n' >"$pusher/home/.config/demo/c.lua"
+    git -C "$pusher" add -A
+    git -C "$pusher" commit -q -m "feat: add c"
+    git -C "$pusher" push -q origin main
+    run env FILES_LIVE_REPO="$live" FILES_STOW_TARGET="$target" git -C "$live" pull --ff-only origin main
+    assert_status 0
+    [[ "$output" == *"stow conflict"* ]]
+    [[ ! -L "$target/.config/demo/c.lua" && "$(cat "$target/.config/demo/c.lua")" == "local" ]]
 }
