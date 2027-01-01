@@ -95,7 +95,6 @@ load helpers
     grep -q 'vim\.g\.inline_diff' "$REPO/home/.config/nvim/lua/plugins/init.lua"
 }
 
-<<<<<<< HEAD
 @test "sysupdate.d/dotfiles.sh fast-forwards main, idempotently restows, and guards dev state" {
     need stow
     local hook="$REPO/home/.config/sysupdate.d/dotfiles.sh"
@@ -177,7 +176,7 @@ load helpers
     local target="$BATS_TEST_TMPDIR/home"
     mkdir -p "$target"
 
-    git init -q --bare "$origin"
+    git init -q --bare -b main "$origin"
     git clone -q "$origin" "$live"
     git -C "$live" checkout -q -b main
     git -C "$live" config user.email "test@example.com"
