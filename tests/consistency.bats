@@ -94,3 +94,76 @@ load helpers
     grep -q 'compiled_stat.mtime.sec >= theme_stat.mtime.sec' "$REPO/home/.config/nvim/init.lua"
     grep -q 'vim\.g\.inline_diff' "$REPO/home/.config/nvim/lua/plugins/init.lua"
 }
+
+@test "sysupdate.d/dotfiles.sh fast-forwards main, idempotently restows, and guards dev state" {
+    need stow
+    local hook="$REPO/home/.config/sysupdate.d/dotfiles.sh"
+    [[ -x "$hook" ]] || fail "dotfiles.sh hook must be executable"
+
+    local origin="$BATS_TEST_TMPDIR/origin.git" work="$BATS_TEST_TMPDIR/work"
+    local fakehome="$BATS_TEST_TMPDIR/home" live="$BATS_TEST_TMPDIR/home/.files"
+    mkdir -p "$fakehome"
+
+    git init --bare --initial-branch=main "$origin" >/dev/null
+    git clone -q "$origin" "$work"
+    git -C "$work" config user.email "test@example.com"
+    git -C "$work" config user.name "Test"
+    git -C "$work" config core.hooksPath /dev/null
+    mkdir -p "$work/home/.config/demo"
+    cp "$REPO/.stowrc" "$work/.stowrc"
+    printf 'v1\n' >"$work/home/.config/demo/a.conf"
+    git -C "$work" add -A && git -C "$work" commit -q -m "initial" && git -C "$work" push -q -u origin main
+
+    git clone -q "$origin" "$live"
+    git -C "$live" config user.email "test@example.com"
+    git -C "$live" config user.name "Test"
+    git -C "$live" config core.hooksPath /dev/null
+
+    run_hook() {
+        env -u GIT_DIR -u GIT_WORK_TREE -u GIT_INDEX_FILE HOME="$fakehome" "$hook"
+    }
+
+    # 1. At latest HEAD with missing symlink: still restows idempotently and reports Up to date.
+    run run_hook
+    assert_status 0
+    [[ "$output" == "Up to date" ]] || fail "expected Up to date:" "$output"
+    [[ -L "$fakehome/.config/demo/a.conf" ]] || fail "missing symlink was not stowed at latest HEAD"
+
+    # 2. Fast-forwards origin/main and stows new file.
+    printf 'v2\n' >"$work/home/.config/demo/b.conf"
+    git -C "$work" add -A && git -C "$work" commit -q -m "add b.conf" && git -C "$work" push -q origin main
+    run run_hook
+    assert_status 0
+    [[ "$output" == *"→"*"(1 commit)" ]] || fail "expected commit range summary:" "$output"
+    [[ -L "$fakehome/.config/demo/b.conf" ]] || fail "new file not stowed"
+
+    # 3. Stow conflict fails loudly and rolls back HEAD.
+    local before_conflict
+    before_conflict=$(git -C "$live" rev-parse HEAD)
+    printf 'v3\n' >"$work/home/.config/demo/c.conf"
+    git -C "$work" add -A && git -C "$work" commit -q -m "add c.conf" && git -C "$work" push -q origin main
+    printf 'local\n' >"$fakehome/.config/demo/c.conf"
+    run run_hook
+    assert_status 1
+    [[ "$output" == *"stow conflict"* ]] || fail "expected stow conflict:" "$output"
+    [[ "$(git -C "$live" rev-parse HEAD)" == "$before_conflict" ]] || fail "HEAD not rolled back on stow conflict"
+    rm -f "$fakehome/.config/demo/c.conf"
+
+    # 4. Dirty tree, feature branch, and diverged main skip with warning.
+    printf 'dirty\n' >>"$live/home/.config/demo/a.conf"
+    run run_hook
+    assert_status 0
+    [[ "$output" == "⚠ dirty working tree (skipped)" ]] || fail "dirty tree not skipped:" "$output"
+    git -C "$live" checkout -- home/.config/demo/a.conf
+
+    git -C "$live" checkout -q -b feat/test
+    run run_hook
+    assert_status 0
+    [[ "$output" == "⚠ on feat/test (skipped)" ]] || fail "feature branch not skipped:" "$output"
+    git -C "$live" checkout -q main
+
+    printf 'local\n' >>"$live/home/.config/demo/a.conf" && git -C "$live" commit -q -am "local"
+    run run_hook
+    assert_status 0
+    [[ "$output" == "⚠ local main diverged (skipped)" ]] || fail "diverged main not skipped:" "$output"
+}
