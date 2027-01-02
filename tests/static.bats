@@ -79,6 +79,14 @@ check_each() {
     assert_status 0
 }
 
+@test "btop config keeps default flat process list" {
+    ! grep -Eq '^\s*proc_tree\s*=\s*true\b' "$REPO/home/.config/btop/btop.conf"
+    ! grep -Eq '^\s*proc_tree_auto_collapse\s*=' "$REPO/home/.config/btop/btop.conf"
+    if command -v btop >/dev/null 2>&1; then
+        btop --default-config | grep -Eq '^\s*proc_tree\s*=\s*false\b'
+    fi
+}
+
 @test "yazi config renders cleanly with and without dir-count plugin" {
     need yazi python3
     run python3 - "$REPO/home/.config/yazi" "$BATS_TEST_TMPDIR" <<'EOF'
