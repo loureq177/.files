@@ -20,7 +20,6 @@ _setup_nvim_sandbox() {
     mkdir -p "$root/cfg/nvim/after/plugin" "$root/cache/nvim/github-theme"
     ln -s "$REPO/home/.config/nvim/init.lua" "$root/cfg/nvim/init.lua"
     ln -s "$REPO/home/.config/nvim/lazyvim.json" "$root/cfg/nvim/lazyvim.json"
-    ln -s "$REPO/home/.config/nvim/lazy-lock.json" "$root/cfg/nvim/lazy-lock.json"
     mkdir -p "$root/cfg/nvim/lua/plugins"
     ln -s "$REPO/home/.config/nvim/lua/config" "$root/cfg/nvim/lua/config"
     # Copy plugins/init.lua with a brand-new mtime so we prove editing unrelated
@@ -45,6 +44,8 @@ EOF
     ! grep -q 'plugins/init\.lua' "$REPO/home/.config/nvim/init.lua"
     ! grep -REq 'replace_netrw\s*=\s*true' "$REPO/home/.config/nvim/lua"
     ! grep -REq 'auto_close\s*=\s*true' "$REPO/home/.config/nvim/lua"
+    grep -q 'lockfile = vim\.fn\.stdpath("state") \.\. "/lazy-lock\.json"' "$REPO/home/.config/nvim/lua/config/lazy.lua"
+    [[ ! -e "$REPO/home/.config/nvim/lazy-lock.json" ]]
 }
 
 @test "nvim bare and directory startup never load heavy plugins eagerly and stay within budget" {

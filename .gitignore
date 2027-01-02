@@ -8,6 +8,7 @@
 /home/.config/zsh/.zshrc
 /home/.zshenv
 /home/.gitconfig
+lazy-lock.json
 .fzf.zsh
 node_modules/
 .venv/
