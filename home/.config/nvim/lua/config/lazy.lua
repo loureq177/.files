@@ -44,6 +44,8 @@ require("lazy").setup({
 		version = false,
 	},
 	install = { colorscheme = { "tokyonight", "habamax" } },
+	-- Keep mutable lockfile in XDG state so `Lazy! sync` never dirties stowed dotfiles.
+	lockfile = vim.fn.stdpath("state") .. "/lazy-lock.json",
 	-- sysupdate runs `Lazy! sync` out of band; skip startup update/spec scanners.
 	checker = { enabled = false },
 	change_detection = { enabled = false },
