@@ -44,6 +44,7 @@ EOF
     grep -q 'lua/plugins/theme\.lua' "$REPO/home/.config/nvim/init.lua"
     ! grep -q 'plugins/init\.lua' "$REPO/home/.config/nvim/init.lua"
     ! grep -REq 'replace_netrw\s*=\s*true' "$REPO/home/.config/nvim/lua"
+    ! grep -REq 'auto_close\s*=\s*true' "$REPO/home/.config/nvim/lua"
 }
 
 @test "nvim bare and directory startup never load heavy plugins eagerly and stay within budget" {
